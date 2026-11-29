@@ -705,10 +705,9 @@ int? mirrorFor(ThreadDetail detail, String link) {
   final colon = link.indexOf(':');
   final index = colon > 0 ? int.tryParse(link.substring(0, colon)) : null;
   if (index == null || index < 0) return null;
-  if (index < detail.mirrors.length && mirrorLink(index, detail.mirrors[index]) == link) return index;
-
   // The thread may have inserted or reordered mirrors since the picker opened.
-  // Use the original slot only to compare the token, then return the mirror's current slot.
+  // Use the original slot only to compare the token. Reject ambiguous matches
+  // even when one of the duplicates still occupies the original slot.
   int? current;
   for (var slot = 0; slot < detail.mirrors.length; slot++) {
     if (mirrorLink(index, detail.mirrors[slot]) != link) continue;
