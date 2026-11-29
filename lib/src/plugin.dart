@@ -338,33 +338,29 @@ class F95Plugin {
   Future<Map<String, dynamic>> _download(Map<String, dynamic> args) async {
     final id = int.tryParse('${args['id'] ?? ''}');
     if (id == null) return {'ok': false, 'error': 'Missing thread'};
-    final detail = await client.full(id);
-    if (detail == null) return {'ok': false, 'error': 'That thread is private, moved or deleted'};
-    final index = mirrorFor(detail, '${args['link'] ?? ''}');
-    if (index == null) return {'ok': false, 'error': 'The thread no longer lists that link; open the page again'};
-    return _acquire({
-      'ref': {'id': '$id'},
-      'values': {'mirror': '$index'},
-    }, selectedDetail: detail);
+    return _acquireMirror(id, '${args['link'] ?? ''}');
   }
 
   /// The person's Download: the thread page (signed in, links are for
   /// members) gives the chosen mirror's link, droidtop's web view opens it
   /// with the session, and the file the page starts is handed back as the
   /// acquire reply's download, which droidtop runs in its Downloads place.
-  Future<Map<String, dynamic>> _acquire(Map<String, dynamic> args, {ThreadDetail? selectedDetail}) async {
+  Future<Map<String, dynamic>> _acquire(Map<String, dynamic> args) async {
     final id = int.tryParse('${(args['ref'] as Map?)?['id'] ?? ''}');
     if (id == null) return {'ok': false, 'error': 'Missing thread'};
+    final values = (args['values'] as Map?)?.cast<String, dynamic>() ?? const {};
+    return _acquireMirror(id, '${values['mirror'] ?? ''}');
+  }
+
+  Future<Map<String, dynamic>> _acquireMirror(int id, String choice) async {
     if (!await services.signedIn()) {
       return {'ok': false, 'error': signInForLinks};
     }
-    final detail = selectedDetail ?? await client.full(id);
+    final detail = await client.full(id);
     if (detail == null) return {'ok': false, 'error': 'That thread is private, moved or deleted'};
-    final values = (args['values'] as Map?)?.cast<String, dynamic>() ?? const {};
-    final choice = '${values['mirror'] ?? ''}';
-    final index = selectedDetail != null ? int.tryParse(choice) : mirrorFor(detail, choice);
-    if (index == null || index < 0 || index >= detail.mirrors.length) {
-      return {'ok': false, 'error': 'Choose a current download link from the thread page'};
+    final index = mirrorFor(detail, choice);
+    if (index == null) {
+      return {'ok': false, 'error': 'That download choice is no longer available. Reopen the thread page and choose a current mirror.'};
     }
     final mirror = detail.mirrors[index];
     final page = await services.http(detail.url, session: true);
