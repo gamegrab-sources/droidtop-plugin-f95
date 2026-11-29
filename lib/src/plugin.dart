@@ -304,11 +304,11 @@ class F95Plugin {
     if (detail.mirrors.isNotEmpty && await services.signedIn()) {
       try {
         final page = await services.http(detail.url, session: true);
-        if (guestPage(page.body)) {
+        if (!checkPage(page.body) && (page.status == 401 || guestPage(page.body))) {
           // F95zone no longer honours the session droidtop keeps: say so by clearing it, so droidtop shows the account
           // signed out and offers its sign-in, instead of links that cannot be had (droidtop Droidtop/tracker#599).
           await _endSession();
-        } else {
+        } else if (page.status == 200 && !checkPage(page.body)) {
           addresses = mirrorAddresses(detail, page.body);
         }
       } on HostError {
@@ -367,9 +367,18 @@ class F95Plugin {
     }
     final mirror = detail.mirrors[index];
     final page = await services.http(detail.url, session: true);
-    if (guestPage(page.body)) {
+    if (checkPage(page.body)) {
+      return {'ok': false, 'error': 'F95zone showed a browser check. Open the thread in the browser to continue.'};
+    }
+    if (page.status == 429) {
+      return {'ok': false, 'error': 'F95zone asked to slow down. Try again later.'};
+    }
+    if (page.status == 401 || guestPage(page.body)) {
       await _endSession();
       return {'ok': false, 'error': signInForLinks};
+    }
+    if (page.status != 200) {
+      return {'ok': false, 'error': httpError('F95zone', page.status)};
     }
     String? linkFor(Mirror candidate) =>
         resolveMirror(page.body, candidate.selector, label: candidate.label, section: candidate.section);
