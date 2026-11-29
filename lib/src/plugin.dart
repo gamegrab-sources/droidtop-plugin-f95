@@ -304,11 +304,12 @@ class F95Plugin {
     if (detail.mirrors.isNotEmpty && await services.signedIn()) {
       try {
         final page = await services.http(detail.url, session: true);
-        if (!checkPage(page.body) && (page.status == 401 || guestPage(page.body))) {
+        final browserCheck = checkPage(page.body);
+        if (!browserCheck && _signedOutPage(page)) {
           // F95zone no longer honours the session droidtop keeps: say so by clearing it, so droidtop shows the account
           // signed out and offers its sign-in, instead of links that cannot be had (droidtop Droidtop/tracker#599).
           await _endSession();
-        } else if (page.status == 200 && !checkPage(page.body)) {
+        } else if (page.status == 200 && !browserCheck) {
           addresses = mirrorAddresses(detail, page.body);
         }
       } on HostError {
@@ -373,7 +374,7 @@ class F95Plugin {
     if (page.status == 429) {
       return {'ok': false, 'error': 'F95zone asked to slow down. Try again later.'};
     }
-    if (page.status == 401 || guestPage(page.body)) {
+    if (_signedOutPage(page)) {
       await _endSession();
       return {'ok': false, 'error': signInForLinks};
     }
@@ -648,10 +649,14 @@ class F95Plugin {
   }
 }
 
+// A guest marker on an error page does not prove the saved session has ended.
+bool _signedOutPage(HttpAnswer answer) =>
+    answer.status == 401 || (answer.status == 200 && guestPage(answer.body));
+
 // An incomplete snapshot must never turn missing pages into remote removals.
 void _requireWatchPage(HttpAnswer answer) {
   if (checkPage(answer.body)) throw HostError('BROWSER_CHECK_REQUIRED', 'F95zone showed a browser check.');
-  if (answer.status == 401 || guestPage(answer.body)) {
+  if (_signedOutPage(answer)) {
     throw HostError('SIGN_IN_REQUIRED', 'Sign in to F95zone again before syncing the watch list.');
   }
   if (answer.status == 429) throw HostError('RATE_LIMITED', 'F95zone asked to slow down.');
