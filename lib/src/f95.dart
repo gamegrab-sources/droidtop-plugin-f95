@@ -676,6 +676,7 @@ class F95Client {
     final answer = await services.http('$index/full/$id?ts=$stamp');
     if (answer.status == 400 || answer.status == 403 || answer.status == 404) return null;
     if (answer.status >= 500 || indexDown(answer.body)) throw HostError('FAILED', "F95Checker's index is down.");
+    if (answer.status != 200) throw HostError('FAILED', httpError("F95Checker's index", answer.status));
     // What came back is said plainly when it is not data (Droidtop/tracker#837), never "F95zone sent a page".
     final root = _indexJson(answer.body);
     if (root is! Map) throw HostError('FAILED', indexNotData(answer.body));
