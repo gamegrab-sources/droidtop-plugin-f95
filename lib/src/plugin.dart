@@ -557,12 +557,17 @@ class F95Plugin {
   Future<Map<String, dynamic>> _facets(String target) async {
     if (target != settingsTarget) return {'facets': <Map<String, dynamic>>[]};
     final signedIn = await services.signedIn();
-    final context = await _readWatchContext();
+    Context? context;
+    try {
+      context = await _readWatchContext();
+    } on HostError {
+      // Keep settings visible so the person can retry or sign in.
+    }
     return settingsFacets(
       signedIn: signedIn,
-      watched: context.active.length,
-      syncedAt: context.siteSyncedAt,
-      pending: context.watched.values.where(context.needsWatchSync).length,
+      watched: context?.active.length,
+      syncedAt: context?.siteSyncedAt ?? 0,
+      pending: context == null ? 0 : context.watched.values.where(context.needsWatchSync).length,
     );
   }
 
@@ -1102,7 +1107,7 @@ const String settingsTarget = 'settings.page';
 /// signs out.
 Map<String, dynamic> settingsFacets({
   required bool signedIn,
-  required int watched,
+  required int? watched,
   required int syncedAt,
   int pending = 0,
 }) => {
@@ -1114,7 +1119,9 @@ Map<String, dynamic> settingsFacets({
             'v': 1,
             'targets': [settingsTarget],
             'label': 'Sync the watch list now',
-            'sub': pending > 0
+            'sub': watched == null
+                ? 'Could not read the saved watch list.'
+                : pending > 0
                 ? '$watched watched threads, $pending waiting to sync'
                 : '$watched watched threads${syncedAt > 0 ? '' : ', never synced'}',
             'call': {'op': 'syncWatched', 'kind': 'job'},
@@ -1126,8 +1133,10 @@ Map<String, dynamic> settingsFacets({
             'v': 1,
             'targets': [settingsTarget],
             'label': 'Watch list',
-            'value': '$watched threads',
-            'sub': pending > 0
+            if (watched != null) 'value': '$watched threads',
+            'sub': watched == null
+                ? 'Could not read the saved watch list.'
+                : pending > 0
                 ? '$pending waiting to sync. Sign in to F95Zone to send them.'
                 : 'Sign in to F95Zone on this plugin page to sync.',
           },

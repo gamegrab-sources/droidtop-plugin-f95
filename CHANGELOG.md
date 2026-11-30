@@ -3,6 +3,10 @@
 Every working build of `main` is a release (`v<version>-<CI run>`); the
 declared version moves with every change to the plugin's sources.
 
+## 0.8.22
+
+- Keep the watch-list settings visible when saved watches cannot be read.
+
 ## 0.8.21
 
 - Explain why the game page cannot show its watch switch when saved state is unreadable.
