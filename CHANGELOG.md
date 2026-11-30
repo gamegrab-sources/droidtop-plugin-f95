@@ -3,6 +3,10 @@
 Every working build of `main` is a release (`v<version>-<CI run>`); the
 declared version moves with every change to the plugin's sources.
 
+## 0.8.17
+
+- Show the watch-list sync result after signing in from a game page.
+
 ## 0.8.16
 
 - Explain how to retry a sign-in that did not finish from a game page.

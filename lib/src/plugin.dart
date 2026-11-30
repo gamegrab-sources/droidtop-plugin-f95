@@ -107,14 +107,14 @@ class F95Plugin {
           if (!ok) return _done('F95Zone sign-in did not finish. Select Sign in to try again.');
           const syncFailed = 'Signed in to F95zone. The watch list could not sync. Try syncing it from F95zone settings.';
           try {
-            await syncWatched();
+            final summary = await syncWatched();
+            return _done('Signed in to F95Zone. $summary');
           } on HostError catch (error) {
             if (error.code == 'SIGN_IN_REQUIRED') rethrow;
             return _done('Signed in to F95zone. Watch-list sync stopped: ${error.message}');
           } on FormatException {
             return _done(syncFailed);
           }
-          return _done('Signed in to F95zone');
         // The settings page's "Sync the watch list now" (the manifest's declared settings); ui.facets is the older page's.
         case 'ui.settings syncWatched':
         case 'ui.facets syncWatched':
