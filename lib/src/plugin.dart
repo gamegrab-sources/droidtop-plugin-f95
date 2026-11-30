@@ -588,7 +588,7 @@ class F95Plugin {
 
   /// Keep local changes before publishing them to paired devices. Only record the new copy keys after publication.
   Future<void> _saveAndPublishContext(Context context) async {
-    await services.writeJson(_contextFile, context.toJson());
+    await services.writeJson(_contextFile, context.toJson(), atomic: true);
     try {
       await services.contextOpen(contextId, contextFields);
       await services.contextPublish(contextId, context.toCopy());
@@ -599,7 +599,7 @@ class F95Plugin {
     final keys = context.active.map((w) => w.id).toSet();
     if (keys.length == context.copyKeys.length && keys.containsAll(context.copyKeys)) return;
     context.copyKeys = keys;
-    await services.writeJson(_contextFile, context.toJson());
+    await services.writeJson(_contextFile, context.toJson(), atomic: true);
   }
 
   /// The `context.received` event: droidtop made a merged copy current; it is brought into the watch list here. A
@@ -625,7 +625,7 @@ class F95Plugin {
     }
     final context = await _readWatchContextForWrite();
     final changed = context.takeCopy(records.cast<String, dynamic>(), context.nextWatchTimestamp(_now()));
-    if (changed) await services.writeJson(_contextFile, context.toJson());
+    if (changed) await services.writeJson(_contextFile, context.toJson(), atomic: true);
     return changed;
   }
 

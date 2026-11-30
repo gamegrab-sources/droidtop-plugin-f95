@@ -42,6 +42,11 @@ class FakeHost implements Host {
         final name = args['name'] as String;
         files[name] = args['append'] == true ? [...?files[name], ...chunk] : chunk;
         return Reply.ok({'size': files[name]!.length});
+      case 'data move':
+        final bytes = files.remove(args['from']);
+        if (bytes == null) return Reply.error('NOT_FOUND', 'no file');
+        files[args['to'] as String] = bytes;
+        return Reply.ok({'moved': true});
       case 'notify post':
         notified.add([args['title'] as String, args['text'] as String]);
         return Reply.ok({'posted': true});

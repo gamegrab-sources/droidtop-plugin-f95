@@ -129,20 +129,27 @@ class Services {
   }
 
   /// Writes [value] as JSON to the plugin's own file [name], in chunks the data API takes.
-  Future<void> writeJson(String name, Object? value) async {
+  Future<void> writeJson(String name, Object? value, {bool atomic = false}) async {
+    final destination = atomic ? '$name.pending' : name;
     final bytes = utf8.encode(jsonEncode(value));
     var offset = 0;
     var first = true;
     do {
       final end = (offset + _chunk) < bytes.length ? offset + _chunk : bytes.length;
       await _data('data', 'write', {
-        'name': name,
+        'name': destination,
         'base64': base64Encode(bytes.sublist(offset, end)),
         'append': !first,
       });
       first = false;
       offset = end;
     } while (offset < bytes.length);
+    if (atomic) {
+      final result = await _data('data', 'move', {'from': destination, 'to': name});
+      if (result['moved'] != true) {
+        throw HostError('FAILED', 'Could not save the watch list. The previous copy was kept.');
+      }
+    }
   }
 
   Future<void> notify(String title, String text) async {
