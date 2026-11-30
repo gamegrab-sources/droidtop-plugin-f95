@@ -691,7 +691,13 @@ class F95Plugin {
       csrf ??= token;
       if (page == 1) {
         final name = accountName(answer.body);
-        if (name != null) await services.setAccount(name);
+        if (name != null) {
+          try {
+            await services.setAccount(name);
+          } on HostError {
+            // The account label is optional. Continue syncing the signed-in watch list.
+          }
+        }
       }
       final found = watchedThreads(answer.body);
       final hasNext = _hasNextWatchPage(answer.body);

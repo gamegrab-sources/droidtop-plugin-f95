@@ -3,6 +3,10 @@
 Every working build of `main` is a release (`v<version>-<CI run>`); the
 declared version moves with every change to the plugin's sources.
 
+## 0.8.15
+
+- Continue syncing watches if Droidtop cannot update the F95Zone account label.
+
 ## 0.8.14
 
 - Report the watch-list sync outcome even if the settings row cannot update.
