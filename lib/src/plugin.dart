@@ -191,7 +191,7 @@ class F95Plugin {
     if (requested != null && requested is! List) return Reply.error('INVALID_ARGS', 'Expected a list of thread IDs');
     final ids = <int>{
       for (final value in (requested as List? ?? const []))
-        if (int.tryParse('$value', radix: 10) case final int id when id > 0) id,
+        if (_threadId(value) case final int id) id,
     }.toList();
     if (ids.isEmpty) return Reply.ok({'answers': <Object>[]});
     final PluginState state;
@@ -325,7 +325,7 @@ class F95Plugin {
   }
 
   Future<Map<String, dynamic>> _detail(Map<String, dynamic> args) async {
-    final id = int.tryParse('${(args['ref'] as Map?)?['id'] ?? ''}');
+    final id = _threadId((args['ref'] as Map?)?['id']);
     if (id == null) return Reply.error('INVALID_ARGS', 'Missing thread');
     final detail = await client.full(id);
     if (detail == null) return Reply.error('NOT_FOUND', 'That thread is private, moved or deleted');
@@ -336,7 +336,7 @@ class F95Plugin {
   /// F95Checker's Overview, Changelog, Downloads and Info, as f95seeker draws them). Each download's `link` is the
   /// mirror's place and label, which `download` checks against the thread as it is then.
   Future<Map<String, dynamic>> _record(Map<String, dynamic> args) async {
-    final id = int.tryParse('${args['id'] ?? ''}');
+    final id = _threadId(args['id']);
     if (id == null) return Reply.error('INVALID_ARGS', 'Missing thread');
     final detail = await client.full(id);
     if (detail == null) return Reply.error('NOT_FOUND', 'That thread is private, moved or deleted');
@@ -390,7 +390,7 @@ class F95Plugin {
   /// `library.updates` `download`, a job: the mirror the person picked on droidtop's record page, opened the way the
   /// game page's Download is ([_acquire]). droidtop places the file as a new version folder of the linked game.
   Future<Map<String, dynamic>> _download(Map<String, dynamic> args) async {
-    final id = int.tryParse('${args['id'] ?? ''}');
+    final id = _threadId(args['id']);
     if (id == null) return {'ok': false, 'error': 'Missing thread'};
     return _acquireMirror(id, '${args['link'] ?? ''}');
   }
@@ -400,7 +400,7 @@ class F95Plugin {
   /// with the session, and the file the page starts is handed back as the
   /// acquire reply's download, which droidtop runs in its Downloads place.
   Future<Map<String, dynamic>> _acquire(Map<String, dynamic> args) async {
-    final id = int.tryParse('${(args['ref'] as Map?)?['id'] ?? ''}');
+    final id = _threadId((args['ref'] as Map?)?['id']);
     if (id == null) return {'ok': false, 'error': 'Missing thread'};
     final values = (args['values'] as Map?)?.cast<String, dynamic>() ?? const {};
     return _acquireMirror(id, '${values['mirror'] ?? ''}');
@@ -465,7 +465,7 @@ class F95Plugin {
   // ----------------------------------------------------------- metadata (A3)
 
   Future<Map<String, dynamic>> _metadataMatch(Map<String, dynamic> args, {required bool choosing}) async {
-    final linked = int.tryParse('${(args['sourceLinks'] as Map?)?[sourceKey] ?? ''}');
+    final linked = _threadId((args['sourceLinks'] as Map?)?[sourceKey]);
     if (linked != null) {
       ThreadDetail? detail;
       if (choosing) {
@@ -511,7 +511,7 @@ class F95Plugin {
   }
 
   Future<Map<String, dynamic>> _metadataFetch(Map<String, dynamic> args) async {
-    final id = int.tryParse('${(args['ids'] as Map?)?['thread'] ?? ''}');
+    final id = _threadId((args['ids'] as Map?)?['thread']);
     if (id == null) return Reply.error('INVALID_ARGS', 'Missing thread');
     final detail = await _scrapeThread(id);
     if (detail == null) return Reply.error('NOT_FOUND', 'That thread is private, moved or deleted');
@@ -617,8 +617,8 @@ class F95Plugin {
   }
 
   Future<String> _setWatched(Map<String, dynamic> args) async {
-    final id = int.tryParse('${args['id'] ?? ''}');
-    if (id == null || id <= 0) throw HostError('INVALID_ARGS', 'Missing thread');
+    final id = _threadId(args['id']);
+    if (id == null) throw HostError('INVALID_ARGS', 'Missing thread');
     final value = args['value'];
     if (value != true && value != false && value != 'true' && value != 'false') {
       throw HostError('INVALID_ARGS', 'Choose whether to watch this thread.');
@@ -1192,3 +1192,8 @@ Map<String, dynamic> settingsFacets({
           },
       ],
     };
+
+int? _threadId(Object? value) {
+  final id = int.tryParse('$value', radix: 10);
+  return id != null && id > 0 ? id : null;
+}
