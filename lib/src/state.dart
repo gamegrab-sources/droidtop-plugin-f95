@@ -231,10 +231,13 @@ class Context {
     siteSyncedAt = now;
   }
 
+  /// Whether this entry changed after the last complete read from F95zone.
+  bool needsWatchSync(WatchedThread entry) => entry.watchChangedAt > siteSyncedAt;
+
   /// Changes made here since the last read that F95zone does not have yet: thread id -> watch (true) or unwatch.
   Map<int, bool> pendingForSite(Map<int, String> site) => {
         for (final w in watched.values)
-          if (w.watchChangedAt > siteSyncedAt && w.watched != site.containsKey(w.id)) w.id: w.watched,
+          if (needsWatchSync(w) && w.watched != site.containsKey(w.id)) w.id: w.watched,
       };
 }
 

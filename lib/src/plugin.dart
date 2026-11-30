@@ -342,12 +342,12 @@ class F95Plugin {
       final context = await _readWatchContext();
       final entry = context.watched[id];
       watched = entry?.watched == true;
-      watchPending = entry != null && entry.watchChangedAt > context.siteSyncedAt;
+      watchPending = entry != null && context.needsWatchSync(entry);
     } on HostError {
       // The game page still works when the plugin cannot establish its watch state.
     }
     final item = itemPageOf(detail, addresses: addresses, watched: watched, watchPending: watchPending);
-    if (watched == null) item['ttl'] = 60;
+    if (watched == null || watchPending) item['ttl'] = 60;
     return Reply.ok({'items': [item]});
   }
 
@@ -554,7 +554,7 @@ class F95Plugin {
       signedIn: signedIn,
       watched: context.active.length,
       syncedAt: context.siteSyncedAt,
-      pending: context.watched.values.where((entry) => entry.watchChangedAt > context.siteSyncedAt).length,
+      pending: context.watched.values.where(context.needsWatchSync).length,
     );
   }
 
