@@ -569,7 +569,8 @@ class F95Plugin {
     final known = context.watched[id];
     if (known == null) {
       context.watched[id] = WatchedThread(id: id, name: '${args['name'] ?? ''}', changedAt: now, watched: on);
-    } else if (known.watched != on) {
+    } else {
+      // The cached value can already match even if the actual site has changed.
       known
         ..watched = on
         ..changedAt = now
