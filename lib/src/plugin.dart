@@ -662,12 +662,16 @@ class F95Plugin {
         if (name != null) await services.setAccount(name);
       }
       final found = watchedThreads(answer.body);
+      final hasNext = _hasNextWatchPage(answer.body);
+      if (found.isEmpty && (page > 1 || hasNext || _primaryWatchLink.hasMatch(answer.body))) {
+        throw HostError('FAILED', 'F95zone did not send the complete watch list. Try again later.');
+      }
       if (found.isNotEmpty() && found.keys.every(site.containsKey)) {
         throw HostError('FAILED', 'F95zone repeated a watch-list page. Try syncing again later.');
       }
       site.addAll(found);
-      if (!_hasNextWatchPage(answer.body)) break;
-      if (page == 50 || found.isEmpty) {
+      if (!hasNext) break;
+      if (page == 50) {
         throw HostError('FAILED', 'F95zone did not send the complete watch list. Try again later.');
       }
     }
@@ -735,16 +739,17 @@ String? accountName(String html) {
 /// XenForo's CSRF token, which every form post carries (`data-csrf` on the page's root element).
 String? csrfToken(String html) => RegExp(r'''data-csrf\s*=\s*["']([^"']+)["']''').firstMatch(html)?.group(1);
 
+final _primaryWatchLink = RegExp(
+    r'''<a(?=\s)([^>]*\sdata-tp-primary\s*=\s*(?:"on"|'on')[^>]*)>(.*?)</a>''',
+    caseSensitive: false,
+    dotAll: true,
+);
+
 /// The threads a watched-threads page lists: thread id -> title, from the
 /// list's primary thread links (`data-tp-primary="on"`).
 Map<int, String> watchedThreads(String html) {
   final out = <int, String>{};
-  final link = RegExp(
-    r'''<a(?=\s)([^>]*\sdata-tp-primary\s*=\s*(?:"on"|'on')[^>]*)>(.*?)</a>''',
-    caseSensitive: false,
-    dotAll: true,
-  );
-  for (final m in link.allMatches(html)) {
+  for (final m in _primaryWatchLink.allMatches(html)) {
     final href = RegExp(r'''href\s*=\s*["']([^"']+)["']''').firstMatch(m.group(1)!)?.group(1) ?? '';
     final id = F95Thread.parse(href.startsWith('/') ? 'f95zone.to$href' : href);
     if (id == null) continue;
