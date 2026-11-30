@@ -606,14 +606,13 @@ class F95Plugin {
     try {
       await services.contextOpen(contextId, contextFields);
       await services.contextPublish(contextId, context.toCopy());
+      final keys = context.active.map((w) => w.id).toSet();
+      if (keys.length == context.copyKeys.length && keys.containsAll(context.copyKeys)) return;
+      context.copyKeys = keys;
+      await services.writeJson(_contextFile, context.toJson(), atomic: true);
     } on HostError {
-      // Published again with the next change; the watch list itself is kept either way.
-      return;
+      // Publication and its bookkeeping can be retried after the local watch change is saved.
     }
-    final keys = context.active.map((w) => w.id).toSet();
-    if (keys.length == context.copyKeys.length && keys.containsAll(context.copyKeys)) return;
-    context.copyKeys = keys;
-    await services.writeJson(_contextFile, context.toJson(), atomic: true);
   }
 
   /// The `context.received` event: droidtop made a merged copy current; it is brought into the watch list here. A
