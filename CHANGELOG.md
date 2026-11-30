@@ -3,6 +3,10 @@
 Every working build of `main` is a release (`v<version>-<CI run>`); the
 declared version moves with every change to the plugin's sources.
 
+## 0.8.19
+
+- Use one sign-in lookup when saving and syncing a watch change.
+
 ## 0.8.18
 
 - Confirm whether the selected thread is watched after a successful sync.

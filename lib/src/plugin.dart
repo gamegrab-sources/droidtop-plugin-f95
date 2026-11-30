@@ -595,14 +595,14 @@ class F95Plugin {
     }
     await _saveAndPublishContext(context);
     try {
-      if (!await services.signedIn()) {
+      await _syncWatched();
+      return on ? 'Watching this thread on F95Zone.' : 'Stopped watching this thread on F95Zone.';
+    } on HostError catch (error) {
+      if (error.code == 'SIGN_IN_REQUIRED') {
         return on
             ? 'On your watch list here. Sign in to F95zone to send it there'
             : 'Off your watch list here. Sign in to F95zone to send it there';
       }
-      await _syncWatched();
-      return on ? 'Watching this thread on F95Zone.' : 'Stopped watching this thread on F95Zone.';
-    } on HostError catch (error) {
       return 'Watch-list change saved here. F95zone sync stopped: ${error.message}';
     } on FormatException {
       return 'Watch-list change saved here. F95zone sent an unreadable response. Try syncing again.';
