@@ -394,7 +394,7 @@ class F95Plugin {
     if (page.status != 200) {
       return {'ok': false, 'error': httpError('F95zone', page.status)};
     }
-    final link = resolveMirror(page.body, mirror.selector, label: mirror.label, section: mirror.section);
+    final link = _mirrorAddress(detail, mirror, page.body);
     if (link == null) {
       return {'ok': false, 'error': 'The selected mirror is unavailable. Open the thread to choose a current mirror.'};
     }
@@ -818,8 +818,13 @@ int? mirrorFor(ThreadDetail detail, String link) {
 /// left out.
 Map<int, String> mirrorAddresses(ThreadDetail d, String html) => {
       for (var i = 0; i < d.mirrors.length; i++)
-        if (resolveMirror(html, d.mirrors[i].selector, label: d.mirrors[i].label, section: d.mirrors[i].section) case final String url when url.startsWith('https://') && url.length <= 2048) i: url,
+        if (_mirrorAddress(d, d.mirrors[i], html) case final String url when url.startsWith('https://') && url.length <= 2048) i: url,
     };
+
+String? _mirrorAddress(ThreadDetail detail, Mirror mirror, String html) => resolveMirror(
+      html, mirror.selector, label: mirror.label, section: mirror.section,
+      otherSections: detail.mirrors.map((entry) => entry.section).toSet(),
+    );
 
 /// The systems a thread's download heading names ("Win/Linux" is Windows and Linux), in droidtop's words and order
 /// (droidtop docs/plugin-api.md 1.10, the download bundle's `systems`; Droidtop/tracker#617). Empty for a heading that

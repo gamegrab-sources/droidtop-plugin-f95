@@ -407,7 +407,11 @@ String folderTitle(String folder) {
 /// post only, and the mirror's own [label] (the link's text) and [section] (its heading) settle it when N does not:
 /// the Nth link is taken when its text is the label, otherwise a link with the prefix and the label's text (under the
 /// section's heading first), otherwise the Nth link as before, otherwise the only link with the prefix.
-String? resolveMirror(String html, String selector, {String label = '', String section = ''}) {
+String? resolveMirror(String html, String selector, {
+  String label = '',
+  String section = '',
+  Iterable<String> otherSections = const [],
+}) {
   final given = selector.trim();
   if (given.startsWith('https://f95zone.to/')) return given;
   final match = RegExp(r"""^//a\[starts-with\(@href,\s*['"]([^'"]+)['"]\)\](?:\[(\d+)\])?$""").firstMatch(given);
@@ -423,14 +427,22 @@ String? resolveMirror(String html, String selector, {String label = '', String s
   final nth = index >= 1 && index <= links.length ? links[index - 1] : null;
   final wanted = _key(label);
   if (wanted.isEmpty) return (nth ?? (links.length == 1 ? links.single : null))?.url;
-  final named = links.where((l) => _key(l.text) == wanted).toList();
-  final heading = section.trim().isEmpty ? -1 : post.toLowerCase().indexOf(section.trim().toLowerCase());
-  if (nth != null && nth.at > heading && _key(nth.text) == wanted) return nth.url;
+  final text = post.toLowerCase();
+  final sectionText = section.trim().toLowerCase();
+  final heading = sectionText.isEmpty ? -1 : text.indexOf(sectionText);
+  var end = post.length;
   if (heading >= 0) {
-    for (final link in named) {
-      if (link.at > heading) return link.url;
+    for (final other in otherSections) {
+      final name = other.trim().toLowerCase();
+      if (name.isEmpty() || name == sectionText) continue;
+      final next = text.indexOf(name, heading + sectionText.length);
+      if (next >= 0 && next < end) end = next;
     }
-    return null;
+  }
+  final named = links.where((l) => l.at > heading && l.at < end && _key(l.text) == wanted).toList();
+  if (nth != null && named.contains(nth)) return nth.url;
+  if (heading >= 0) {
+    return named.firstOrNull?.url;
   }
   return named.length == 1 ? named.single.url : null;
 }
