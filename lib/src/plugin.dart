@@ -187,7 +187,12 @@ class F95Plugin {
   /// all, a full check only of the ones whose stamp moved (F95Checker's own
   /// way), and one notification for new versions found.
   Future<Map<String, dynamic>> _check(Map<String, dynamic> args) async {
-    final ids = ((args['ids'] as List?) ?? const []).map((e) => int.tryParse('$e')).whereType<int>().toSet().toList();
+    final requested = args['ids'];
+    if (requested != null && requested is! List) return Reply.error('INVALID_ARGS', 'Expected a list of thread IDs');
+    final ids = <int>{
+      for (final value in (requested as List? ?? const []))
+        if (int.tryParse('$value', radix: 10) case final int id when id > 0) id,
+    }.toList();
     if (ids.isEmpty) return Reply.ok({'answers': <Object>[]});
     final PluginState state;
     try {
