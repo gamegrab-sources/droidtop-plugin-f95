@@ -95,8 +95,16 @@ class F95Plugin {
         case 'library.sources signIn':
           // A game page's Sign in: the job asks for the sign-in it needs, in droidtop's same web view and session.
           final ok = await services.signIn(loginUrl, doneCookie: signedInCookie);
-          if (ok) await syncWatched();
-          return _done(ok ? 'Signed in to F95zone' : 'Not signed in');
+          if (!ok) return _done('Not signed in');
+          const syncFailed = 'Signed in to F95zone. The watch list could not sync. Try syncing it from F95zone settings.';
+          try {
+            await syncWatched();
+          } on HostError {
+            return _done(syncFailed);
+          } on FormatException {
+            return _done(syncFailed);
+          }
+          return _done('Signed in to F95zone');
         // The settings page's "Sync the watch list now" (the manifest's declared settings); ui.facets is the older page's.
         case 'ui.settings syncWatched':
         case 'ui.facets syncWatched':
