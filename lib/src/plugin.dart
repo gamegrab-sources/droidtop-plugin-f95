@@ -47,6 +47,7 @@ class F95Plugin {
   final Services services;
   final F95Client? _client;
   final int Function() _now;
+  Future<void> _updateCheckQueue = Future<void>.value();
   Future<void> _watchListQueue = Future<void>.value();
   Future<String>? _queuedSync;
 
@@ -68,7 +69,10 @@ class F95Plugin {
         case 'library.updates resolve':
           return _resolve(args);
         case 'library.updates check':
-          return await _check(args);
+          // A check reads and writes the same history as every other check.
+          final check = _updateCheckQueue.then((_) => _check(args));
+          _updateCheckQueue = check.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+          return await check;
         case 'library.updates match':
           return await _match(args);
         case 'library.updates record':

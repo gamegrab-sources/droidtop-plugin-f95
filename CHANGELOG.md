@@ -3,6 +3,10 @@
 Every working build of `main` is a release (`v<version>-<CI run>`); the
 declared version moves with every change to the plugin's sources.
 
+## 0.8.35
+
+- Run overlapping update checks in order so they keep each other’s history.
+
 ## 0.8.34
 
 - Keep the last saved update history if the new write is interrupted.
