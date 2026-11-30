@@ -564,8 +564,8 @@ class F95Plugin {
       throw HostError('INVALID_ARGS', 'Choose whether to watch this thread.');
     }
     final on = value == true || value == 'true';
-    final now = _now();
     final context = Context.fromJson(await services.readJson(_contextFile));
+    final now = context.nextWatchTimestamp(_now());
     final known = context.watched[id];
     if (known == null) {
       context.watched[id] = WatchedThread(id: id, name: '${args['name'] ?? ''}', changedAt: now, watched: on);
@@ -628,7 +628,7 @@ class F95Plugin {
       throw HostError('FAILED', 'The paired device sent an unreadable watch list.');
     }
     final context = Context.fromJson(await services.readJson(_contextFile));
-    final changed = context.takeCopy(records.cast<String, dynamic>(), _now());
+    final changed = context.takeCopy(records.cast<String, dynamic>(), context.nextWatchTimestamp(_now()));
     if (changed) await services.writeJson(_contextFile, context.toJson());
     return changed;
   }
@@ -704,7 +704,7 @@ class F95Plugin {
           site.remove(change.key);
         }
       }
-      context.mergeSite(site, _now());
+      context.mergeSite(site, context.nextWatchTimestamp(_now()));
       await _saveAndPublishContext(context);
     } on HostError catch (error) {
       if (sent == 0) rethrow;

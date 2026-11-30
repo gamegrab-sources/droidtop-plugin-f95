@@ -109,6 +109,15 @@ class Context {
 
   Iterable<WatchedThread> get active => watched.values.where((w) => w.watched);
 
+  /// Keep edits and site snapshots ordered when they share a clock tick or the clock moves back.
+  int nextWatchTimestamp(int now) {
+    var latest = siteSyncedAt;
+    for (final thread in watched.values) {
+      if (thread.changedAt > latest) latest = thread.changedAt;
+    }
+    return now > latest ? now : latest + 1;
+  }
+
   Map<String, dynamic> toJson() => {
         'format': 1,
         'siteSyncedAt': siteSyncedAt,
