@@ -682,6 +682,10 @@ class F95Client {
     if (root is! Map) throw HostError('FAILED', indexNotData(answer.body));
     final error = root['INDEX_ERROR']?.toString() ?? '';
     if (error.isNotEmpty) throw HostError('FAILED', "F95Checker's index could not answer. Try again later.");
+    final name = root['name'];
+    if (name is! String || name.trim().isEmpty) {
+      throw HostError('FAILED', "F95Checker's index returned incomplete thread details. Try again later.");
+    }
     return root.cast<String, dynamic>();
   }
 }

@@ -3,6 +3,10 @@
 Every working build of `main` is a release (`v<version>-<CI run>`); the
 declared version moves with every change to the plugin's sources.
 
+## 0.8.30
+
+- Report incomplete thread details without replacing the last known game record.
+
 ## 0.8.29
 
 - Explain rate limits and other failed thread-detail requests.
