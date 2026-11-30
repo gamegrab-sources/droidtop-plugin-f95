@@ -157,11 +157,11 @@ class F95Plugin {
     return {'ok': true};
   }
 
-  Future<void> _showSyncFailure() async {
+  Future<void> _setWatchSyncStatus(String status) async {
     try {
-      await services.setSettingText('sync', sub: 'Watch-list sync stopped. Try syncing again.');
+      await services.setSettingText('sync', sub: status);
     } on HostError {
-      // Settings feedback is best effort and does not change the saved sign-in.
+      // Settings feedback is best effort and does not change the sync outcome.
     }
   }
 
@@ -363,7 +363,7 @@ class F95Plugin {
   Future<void> _endSession() async {
     try {
       await services.signOut();
-      await services.setSettingText('sync', sub: 'Sign in to sync your watch list');
+      await _setWatchSyncStatus('Sign in to sync your watch list');
     } on HostError {
       // An older droidtop, or web.session turned off: the next page read says the same.
     }
@@ -667,17 +667,17 @@ class F95Plugin {
     try {
       return await _syncWatchedOnce();
     } on HostError catch (error) {
-      if (error.code != 'SIGN_IN_REQUIRED') await _showSyncFailure();
+      if (error.code != 'SIGN_IN_REQUIRED') await _setWatchSyncStatus('Watch-list sync stopped. Try syncing again.');
       rethrow;
     } on FormatException {
-      await _showSyncFailure();
+      await _setWatchSyncStatus('Watch-list sync stopped. Try syncing again.');
       rethrow;
     }
   }
 
   Future<String> _syncWatchedOnce() async {
     if (!await services.signedIn()) {
-      await services.setSettingText('sync', sub: 'Sign in to sync your watch list');
+      await _setWatchSyncStatus('Sign in to sync your watch list');
       throw HostError('SIGN_IN_REQUIRED', 'Sign in to F95zone first');
     }
     final context = await _readWatchContext();
@@ -742,7 +742,7 @@ class F95Plugin {
       if (sent == 0) rethrow;
       throw HostError(error.code, 'F95zone confirmed $sent watch-list changes before sync stopped. ${error.message}');
     }
-    await services.setSettingText('sync', sub: '${context.active.length} watched threads');
+    await _setWatchSyncStatus('${context.active.length} watched threads');
     return 'Watch list: ${context.active.length} threads${sent > 0 ? ', $sent changes sent to F95zone' : ''}';
   }
 

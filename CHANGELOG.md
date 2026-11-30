@@ -3,6 +3,10 @@
 Every working build of `main` is a release (`v<version>-<CI run>`); the
 declared version moves with every change to the plugin's sources.
 
+## 0.8.14
+
+- Report the watch-list sync outcome even if the settings row cannot update.
+
 ## 0.8.13
 
 - Keep the watch-list status in sync with the latest sync attempt.
