@@ -3,6 +3,10 @@
 Every working build of `main` is a release (`v<version>-<CI run>`); the
 declared version moves with every change to the plugin's sources.
 
+## 0.8.8
+
+- Continue F95Zone watch-list sync when the page exposes a next-page link without its usual styling.
+
 ## 0.8.7
 
 - Keep the selected mirror if it moves within the list. Ask for a fresh choice if it cannot be identified.

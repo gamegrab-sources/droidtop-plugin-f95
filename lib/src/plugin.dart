@@ -803,8 +803,16 @@ Map<int, String> watchedThreads(String html) {
 
 bool _hasNextWatchPage(String html) {
   final linkClass = RegExp(r'''<a(?=\s)[^>]*\sclass\s*=\s*(["'])(.*?)\1''', caseSensitive: false, dotAll: true);
-  return linkClass.allMatches(html).any(
+  if (linkClass.allMatches(html).any(
     (match) => match.group(2)!.split(RegExp(r'\s+')).contains('pageNav-jump--next'),
+  )) {
+    return true;
+  }
+  // A compact pager can expose the next page only as a link relation.
+  final nextRelation = RegExp(r'''<(?:a|link)(?=\s)[^>]*\srel\s*=\s*(["'])(.*?)\1''',
+      caseSensitive: false, dotAll: true);
+  return nextRelation.allMatches(html).any(
+    (match) => match.group(2)!.toLowerCase().split(RegExp(r'\s+')).contains('next'),
   );
 }
 
