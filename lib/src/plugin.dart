@@ -567,8 +567,7 @@ class F95Plugin {
         ..changedAt = now
         ..fieldAt['watched'] = now;
     }
-    await publishContext(context);
-    await services.writeJson(_contextFile, context.toJson());
+    await _saveAndPublishContext(context);
     if (!await services.signedIn()) {
       return on
           ? 'On your watch list here. Sign in to F95zone to send it there'
@@ -577,17 +576,20 @@ class F95Plugin {
     return await _syncWatched();
   }
 
-  /// Publishes the watched threads as the context's copy (`context.publish`), which droidtop syncs with the paired
-  /// computers; the caller writes [context] after. A droidtop without context sync, or one the person has not let
-  /// sync this plugin's data, changes nothing here.
-  Future<void> publishContext(Context context) async {
+  /// Keep local changes before publishing them to paired devices. Only record the new copy keys after publication.
+  Future<void> _saveAndPublishContext(Context context) async {
+    await services.writeJson(_contextFile, context.toJson());
     try {
       await services.contextOpen(contextId, contextFields);
       await services.contextPublish(contextId, context.toCopy());
-      context.copyKeys = context.active.map((w) => w.id).toSet();
     } on HostError {
       // Published again with the next change; the watch list itself is kept either way.
+      return;
     }
+    final keys = context.active.map((w) => w.id).toSet();
+    if (keys.length == context.copyKeys.length && keys.containsAll(context.copyKeys)) return;
+    context.copyKeys = keys;
+    await services.writeJson(_contextFile, context.toJson());
   }
 
   /// The `context.received` event: droidtop made a merged copy current; it is brought into the watch list here. A
@@ -663,8 +665,7 @@ class F95Plugin {
       throw HostError(error.code, 'F95zone confirmed $sent watch-list changes before sync stopped. ${error.message}');
     }
     context.mergeSite(site, _now());
-    await publishContext(context);
-    await services.writeJson(_contextFile, context.toJson());
+    await _saveAndPublishContext(context);
     await services.setSettingText('sync', sub: '${context.active.length} watched threads');
     return 'Watch list: ${context.active.length} threads${sent > 0 ? ', $sent changes sent to F95zone' : ''}';
   }
