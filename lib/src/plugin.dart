@@ -617,31 +617,36 @@ class F95Plugin {
     }
     final pending = context.pendingForSite(site);
     var sent = 0;
-    for (final change in pending.entries) {
-      if (csrf == null) throw HostError('SIGN_IN_REQUIRED', 'Sign in to F95zone again before syncing changes.');
-      final answer = await services.http(
-        'https://f95zone.to/threads/${change.key}/watch',
-        method: 'POST',
-        session: true,
-        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-        body: '_xfToken=${Uri.encodeQueryComponent(csrf)}&_xfResponseType=json&_xfWithData=1${change.value ? '' : '&stop=1'}',
-      );
-      _requireWatchPage(answer);
-      Object? result;
-      try {
-        result = jsonDecode(answer.body);
-      } on FormatException {
-        throw HostError('FAILED', 'F95zone did not confirm the watch-list change. Try again later.');
+    try {
+      for (final change in pending.entries) {
+        if (csrf == null) throw HostError('SIGN_IN_REQUIRED', 'Sign in to F95zone again before syncing changes.');
+        final answer = await services.http(
+          'https://f95zone.to/threads/${change.key}/watch',
+          method: 'POST',
+          session: true,
+          headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+          body: '_xfToken=${Uri.encodeQueryComponent(csrf)}&_xfResponseType=json&_xfWithData=1${change.value ? '' : '&stop=1'}',
+        );
+        _requireWatchPage(answer);
+        Object? result;
+        try {
+          result = jsonDecode(answer.body);
+        } on FormatException {
+          throw HostError('FAILED', 'F95zone did not confirm the watch-list change. Try again later.');
+        }
+        if (result is! Map || result['status'] != 'ok') {
+          throw HostError('FAILED', 'F95zone did not confirm the watch-list change. Try again later.');
+        }
+        sent++;
+        if (change.value) {
+          site[change.key] = context.watched[change.key]?.name ?? '';
+        } else {
+          site.remove(change.key);
+        }
       }
-      if (result is! Map || result['status'] != 'ok') {
-        throw HostError('FAILED', 'F95zone did not confirm the watch-list change. Try again later.');
-      }
-      sent++;
-      if (change.value) {
-        site[change.key] = context.watched[change.key]?.name ?? '';
-      } else {
-        site.remove(change.key);
-      }
+    } on HostError catch (error) {
+      if (sent == 0) rethrow;
+      throw HostError(error.code, 'F95zone confirmed $sent watch-list changes before sync stopped. ${error.message}');
     }
     context.mergeSite(site, _now());
     await publishContext(context);
