@@ -559,7 +559,7 @@ class F95Plugin {
       throw HostError('INVALID_ARGS', 'Choose whether to watch this thread.');
     }
     final on = value == true || value == 'true';
-    final context = Context.fromJson(await services.readJson(_contextFile));
+    final context = await _readWatchContextForWrite();
     final now = context.nextWatchTimestamp(_now());
     final known = context.watched[id];
     if (known == null) {
@@ -623,7 +623,7 @@ class F95Plugin {
     })) {
       throw HostError('FAILED', 'The paired device sent an unreadable watch list.');
     }
-    final context = Context.fromJson(await services.readJson(_contextFile));
+    final context = await _readWatchContextForWrite();
     final changed = context.takeCopy(records.cast<String, dynamic>(), context.nextWatchTimestamp(_now()));
     if (changed) await services.writeJson(_contextFile, context.toJson());
     return changed;
@@ -647,7 +647,7 @@ class F95Plugin {
       await services.setSettingText('sync', sub: 'Sign in to sync your watch list');
       throw HostError('SIGN_IN_REQUIRED', 'Sign in to F95zone first');
     }
-    final context = Context.fromJson(await services.readJson(_contextFile));
+    final context = await _readWatchContextForWrite();
     final site = <int, String>{};
     String? csrf;
     for (var page = 1; page <= 50; page++) {
@@ -711,6 +711,20 @@ class F95Plugin {
     }
     await services.setSettingText('sync', sub: '${context.active.length} watched threads');
     return 'Watch list: ${context.active.length} threads${sent > 0 ? ', $sent changes sent to F95zone' : ''}';
+  }
+
+  Future<Context> _readWatchContextForWrite() async {
+    final saved = await services.readJson(_contextFile, preserveOnError: true);
+    if (saved == null) return Context();
+    if (saved is! Map || saved['watched'] is! List ||
+        (saved['watched'] as List).any((row) => row is! Map || row['id'] is! num)) {
+      throw HostError('FAILED', 'Saved watch data could not be read. Try again later.');
+    }
+    try {
+      return Context.fromJson(saved);
+    } on TypeError {
+      throw HostError('FAILED', 'Saved watch data could not be read. Try again later.');
+    }
   }
   // An incomplete snapshot must never turn missing pages into remote removals.
   Future<void> _requireWatchPage(HttpAnswer answer) async {

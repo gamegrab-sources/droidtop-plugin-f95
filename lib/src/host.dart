@@ -102,21 +102,28 @@ class Services {
   Future<Map<String, dynamic>> contextCopy(String context) => _data('context', 'copy', {'context': context});
 
   /// The plugin's own file [name] as JSON, or null when there is none.
-  Future<Object?> readJson(String name) async {
+  Future<Object?> readJson(String name, {bool preserveOnError = false}) async {
+    final bytes = <int>[];
     try {
-      final bytes = <int>[];
       while (true) {
         final data = await _data('data', 'read', {'name': name, 'offset': bytes.length, 'length': _chunk, 'as': 'base64'});
         final chunk = base64Decode(data['base64']?.toString() ?? '');
         bytes.addAll(chunk);
-        if (data['eof'] == true || chunk.isEmpty) break;
+        if (data['eof'] == true) break;
+        if (chunk.isEmpty) {
+          if (preserveOnError) throw const FormatException('Incomplete data');
+          break;
+        }
       }
-      if (bytes.isEmpty) return null;
-      return jsonDecode(utf8.decode(bytes));
-    } on HostError {
-      // No such file yet (or unreadable): the plugin starts from nothing, as on its first run.
+      if (bytes.isEmpty && !preserveOnError) return null;
+      final value = jsonDecode(utf8.decode(bytes));
+      if (value == null && preserveOnError) throw const FormatException('Missing data');
+      return value;
+    } on HostError catch (error) {
+      if (preserveOnError && (error.code != 'NOT_FOUND' || bytes.isNotEmpty)) rethrow;
       return null;
     } on FormatException {
+      if (preserveOnError) throw HostError('FAILED', 'Saved watch data could not be read. Try again later.');
       return null;
     }
   }
