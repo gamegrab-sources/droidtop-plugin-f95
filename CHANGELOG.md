@@ -3,6 +3,10 @@
 Every working build of `main` is a release (`v<version>-<CI run>`); the
 declared version moves with every change to the plugin's sources.
 
+## 0.8.20
+
+- Fill a missing saved watch title when the game page provides it.
+
 ## 0.8.19
 
 - Use one sign-in lookup when saving and syncing a watch change.

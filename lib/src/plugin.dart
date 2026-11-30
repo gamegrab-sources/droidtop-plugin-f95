@@ -584,9 +584,14 @@ class F95Plugin {
     final context = await _readWatchContext();
     final now = context.nextWatchTimestamp(_now());
     final known = context.watched[id];
+    final name = args['name'] is String ? (args['name'] as String).trim() : '';
     if (known == null) {
-      context.watched[id] = WatchedThread(id: id, name: '${args['name'] ?? ''}', changedAt: now, watched: on);
+      context.watched[id] = WatchedThread(id: id, name: name, changedAt: now, watched: on);
     } else {
+      if (known.name.trim().isEmpty && name.isNotEmpty) {
+        known.name = name;
+        known.fieldAt['name'] = now;
+      }
       // The cached value can already match even if the actual site has changed.
       known
         ..watched = on
