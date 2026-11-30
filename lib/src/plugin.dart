@@ -313,7 +313,7 @@ class F95Plugin {
     if (id == null) return Reply.error('INVALID_ARGS', 'Missing thread');
     final detail = await client.full(id);
     if (detail == null) return Reply.error('NOT_FOUND', 'That thread is private, moved or deleted');
-    return Reply.ok(detailView(detail, signedIn: await services.signedIn()));
+    return Reply.ok(detailView(detail, signedIn: await _signInStatus()));
   }
 
   /// `library.updates` `record`: the thread as droidtop's record page shows it (droidtop docs/plugin-api.md 3 A6;
@@ -327,7 +327,7 @@ class F95Plugin {
     // Each mirror's address, read once from the thread page now (links are for members), so droidtop keeps it with the
     // record and opens it itself in its web view; nothing is fetched again to download (droidtop Droidtop/tracker#599).
     Map<int, String> addresses = const {};
-    if (detail.mirrors.isNotEmpty && await services.signedIn()) {
+    if (detail.mirrors.isNotEmpty && await _signInStatus() == true) {
       try {
         final page = await services.http(detail.url, session: true);
         final browserCheck = checkPage(page.body);
@@ -553,15 +553,18 @@ class F95Plugin {
 
   // ----------------------------------------------------------- settings (C)
 
+  Future<bool?> _signInStatus() async {
+    try {
+      return await services.signedIn();
+    } on HostError {
+      return null;
+    }
+  }
+
   /// `ui.facets` `get`: the plugin's settings page (droidtop docs/plugin-api.md 1.10); no other target is declared.
   Future<Map<String, dynamic>> _facets(String target) async {
     if (target != settingsTarget) return {'facets': <Map<String, dynamic>>[]};
-    bool? signedIn;
-    try {
-      signedIn = await services.signedIn();
-    } on HostError {
-      // An unavailable session status is not proof the person signed out.
-    }
+    final signedIn = await _signInStatus();
     Context? context;
     try {
       context = await _readWatchContext();
@@ -1051,7 +1054,7 @@ Map<String, dynamic> searchResult(ThreadSummary t) => {
 
 /// `library.sources` `detail`: what the thread is, a picker over its
 /// mirrors, and the one Download job.
-Map<String, dynamic> detailView(ThreadDetail d, {required bool signedIn}) {
+Map<String, dynamic> detailView(ThreadDetail d, {required bool? signedIn}) {
   final options = [
     for (var i = 0; i < d.mirrors.length; i++)
       if (mirrorLink(i, d.mirrors[i]) case final link when link.length <= _maxMirrorLinkLength)
@@ -1064,14 +1067,16 @@ Map<String, dynamic> detailView(ThreadDetail d, {required bool signedIn}) {
     if (d.status != null) {'type': 'info', 'id': 'status', 'title': 'Status', 'value': d.status},
     if (d.description != null)
       {'type': 'info', 'id': 'about', 'title': 'About', 'subtitle': d.description!.length > 600 ? '${d.description!.substring(0, 600)}…' : d.description},
-    if (!signedIn)
+    if (signedIn != true)
       {
         'type': 'info',
         'id': 'signin',
-        'title': 'Sign in to download',
-        'subtitle': 'F95zone shows download links to members.',
+        'title': signedIn == null ? 'Could not check sign-in' : 'Sign in to download',
+        'subtitle': signedIn == null
+            ? 'Open this result again to retry, or sign in to F95Zone.'
+            : 'F95zone shows download links to members.',
       },
-    if (!signedIn)
+    if (signedIn != true)
       {
         'type': 'button',
         'id': 'signin-button',

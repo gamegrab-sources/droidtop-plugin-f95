@@ -3,6 +3,10 @@
 Every working build of `main` is a release (`v<version>-<CI run>`); the
 declared version moves with every change to the plugin's sources.
 
+## 0.8.24
+
+- Keep game details visible when Droidtop cannot check F95Zone sign-in.
+
 ## 0.8.23
 
 - Keep watch-list settings available when Droidtop cannot check sign-in.
