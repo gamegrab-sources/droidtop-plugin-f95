@@ -3,6 +3,10 @@
 Every working build of `main` is a release (`v<version>-<CI run>`); the
 declared version moves with every change to the plugin's sources.
 
+## 0.8.26
+
+- Explain how to retry a download when Droidtop cannot check F95Zone sign-in.
+
 ## 0.8.25
 
 - Retry incomplete download mirror lookups sooner when reopening a game.

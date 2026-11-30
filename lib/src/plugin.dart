@@ -391,7 +391,14 @@ class F95Plugin {
   }
 
   Future<Map<String, dynamic>> _acquireMirror(int id, String choice, {bool refreshExpired = true}) async {
-    if (!await services.signedIn()) {
+    final signedIn = await _signInStatus();
+    if (signedIn == null) {
+      return {
+        'ok': false,
+        'error': 'Droidtop couldn’t check your F95Zone sign-in. Check the account in F95Zone settings, then retry the download.',
+      };
+    }
+    if (!signedIn) {
       return {'ok': false, 'error': signInForLinks};
     }
     final detail = await client.full(id);
