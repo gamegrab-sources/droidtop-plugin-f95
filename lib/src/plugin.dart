@@ -554,8 +554,12 @@ class F95Plugin {
 
   Future<String> _setWatched(Map<String, dynamic> args) async {
     final id = int.tryParse('${args['id'] ?? ''}');
-    if (id == null) return 'Missing thread';
-    final on = args['value'] == true || '${args['value']}' == 'true';
+    if (id == null || id <= 0) throw HostError('INVALID_ARGS', 'Missing thread');
+    final value = args['value'];
+    if (value != true && value != false && value != 'true' && value != 'false') {
+      throw HostError('INVALID_ARGS', 'Choose whether to watch this thread.');
+    }
+    final on = value == true || value == 'true';
     final now = _now();
     final context = Context.fromJson(await services.readJson(_contextFile));
     final known = context.watched[id];
