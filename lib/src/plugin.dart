@@ -608,9 +608,15 @@ class F95Plugin {
 
   Future<bool> _takeReceived() async {
     final copy = await services.contextCopy(contextId);
-    final records = ((copy['records'] as Map?) ?? const {}).cast<String, dynamic>();
+    final records = copy['records'];
+    if (records is! Map || records.entries.any((entry) {
+      final key = entry.key;
+      return key is! String || (int.tryParse(key) ?? 0) <= 0 || entry.value is! Map;
+    })) {
+      throw HostError('FAILED', 'The paired device sent an unreadable watch list.');
+    }
     final context = Context.fromJson(await services.readJson(_contextFile));
-    final changed = context.takeCopy(records, _now());
+    final changed = context.takeCopy(records.cast<String, dynamic>(), _now());
     if (changed) await services.writeJson(_contextFile, context.toJson());
     return changed;
   }
