@@ -426,7 +426,6 @@ String? resolveMirror(String html, String selector, {
   if (links.isEmpty) return null;
   final nth = index >= 1 && index <= links.length ? links[index - 1] : null;
   final wanted = _key(label);
-  if (wanted.isEmpty) return (nth ?? (links.length == 1 ? links.single : null))?.url;
   final textRuns = [
     for (final token in RegExp(r'<[^>]*>|[^<]+').allMatches(post))
       if (!token.group(0)!.startsWith('<'))
@@ -450,12 +449,12 @@ String? resolveMirror(String html, String selector, {
       if (next >= 0 && next < end) end = next;
     }
   }
-  final named = links.where((l) => l.at > heading && l.at < end && _key(l.text) == wanted).toList();
-  if (nth != null && named.contains(nth)) return nth.url;
-  if (heading >= 0) {
-    return named.firstOrNull?.url;
+  final candidates = links.where((l) => l.at > heading && l.at < end && (wanted.isEmpty || _key(l.text) == wanted)).toList();
+  if (nth != null && candidates.contains(nth)) return nth.url;
+  if (heading >= 0 && wanted.isNotEmpty) {
+    return candidates.firstOrNull?.url;
   }
-  return named.length == 1 ? named.single.url : null;
+  return candidates.length == 1 ? candidates.single.url : null;
 }
 
 /// The thread's first post in [html] (XenForo marks it `message-threadStarterPost`), up to the next post; the whole
