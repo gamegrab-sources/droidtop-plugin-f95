@@ -427,15 +427,26 @@ String? resolveMirror(String html, String selector, {
   final nth = index >= 1 && index <= links.length ? links[index - 1] : null;
   final wanted = _key(label);
   if (wanted.isEmpty) return (nth ?? (links.length == 1 ? links.single : null))?.url;
-  final text = post.toLowerCase();
+  final textRuns = [
+    for (final token in RegExp(r'<[^>]*>|[^<]+').allMatches(post))
+      if (!token.group(0)!.startsWith('<'))
+        (at: token.start, text: _unescape(token.group(0)!).trim().toLowerCase()),
+  ];
+  int headingAt(String name, {int after = -1}) {
+    if (name.isEmpty) return -1;
+    for (final run in textRuns) {
+      if (run.at > after && (run.text == name || run.text.startsWith('$name:'))) return run.at;
+    }
+    return -1;
+  }
   final sectionText = section.trim().toLowerCase();
-  final heading = sectionText.isEmpty ? -1 : text.indexOf(sectionText);
+  final heading = headingAt(sectionText);
   var end = post.length;
   if (heading >= 0) {
     for (final other in otherSections) {
       final name = other.trim().toLowerCase();
       if (name.isEmpty() || name == sectionText) continue;
-      final next = text.indexOf(name, heading + sectionText.length);
+      final next = headingAt(name, after: heading);
       if (next >= 0 && next < end) end = next;
     }
   }
