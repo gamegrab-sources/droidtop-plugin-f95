@@ -61,9 +61,16 @@ class F95Plugin {
   F95Client get client => _client ?? F95Client(services);
 
   Future<Map<String, dynamic>> handle(Map<String, dynamic> envelope) async {
-    final point = envelope['point'] as String?;
-    final op = envelope['op'] as String?;
-    final args = (envelope['args'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final point = envelope['point'];
+    final op = envelope['op'];
+    final rawArgs = envelope['args'];
+    final surface = envelope['surface'];
+    if (point is! String || op is! String ||
+        (rawArgs != null && (rawArgs is! Map || rawArgs.keys.any((key) => key is! String))) ||
+        (surface != null && surface is! Map)) {
+      return Reply.error('INVALID_ARGS', 'Invalid F95Zone action request.');
+    }
+    final args = (rawArgs as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{};
     try {
       switch ('$point $op') {
         case 'library.updates resolve':
@@ -86,7 +93,7 @@ class F95Plugin {
         case 'library.sources detail':
           return await _detail(args);
         case 'library.metadata match':
-          return await _metadataMatch(args, choosing: (envelope['surface'] as Map?)?['place'] == 'pick');
+          return await _metadataMatch(args, choosing: (surface as Map?)?['place'] == 'pick');
         case 'library.metadata fetch':
           return await _metadataFetch(args);
         case 'ui.facets get':
