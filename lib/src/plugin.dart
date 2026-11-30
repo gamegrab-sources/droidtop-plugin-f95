@@ -332,7 +332,7 @@ class F95Plugin {
   }
 
   Future<Map<String, dynamic>> _detail(Map<String, dynamic> args) async {
-    final id = _threadId((args['ref'] as Map?)?['id']);
+    final id = _threadId(_field(args['ref'], 'id'));
     if (id == null) return Reply.error('INVALID_ARGS', 'Missing thread');
     final detail = await client.full(id);
     if (detail == null) return Reply.error('NOT_FOUND', 'That thread is private, moved or deleted');
@@ -407,7 +407,7 @@ class F95Plugin {
   /// with the session, and the file the page starts is handed back as the
   /// acquire reply's download, which droidtop runs in its Downloads place.
   Future<Map<String, dynamic>> _acquire(Map<String, dynamic> args) async {
-    final id = _threadId((args['ref'] as Map?)?['id']);
+    final id = _threadId(_field(args['ref'], 'id'));
     if (id == null) return {'ok': false, 'error': 'Missing thread'};
     final values = (args['values'] as Map?)?.cast<String, dynamic>() ?? const {};
     return _acquireMirror(id, '${values['mirror'] ?? ''}');
@@ -472,7 +472,7 @@ class F95Plugin {
   // ----------------------------------------------------------- metadata (A3)
 
   Future<Map<String, dynamic>> _metadataMatch(Map<String, dynamic> args, {required bool choosing}) async {
-    final linked = _threadId((args['sourceLinks'] as Map?)?[sourceKey]);
+    final linked = _threadId(_field(args['sourceLinks'], sourceKey));
     if (linked != null) {
       ThreadDetail? detail;
       if (choosing) {
@@ -518,7 +518,7 @@ class F95Plugin {
   }
 
   Future<Map<String, dynamic>> _metadataFetch(Map<String, dynamic> args) async {
-    final id = _threadId((args['ids'] as Map?)?['thread']);
+    final id = _threadId(_field(args['ids'], 'thread'));
     if (id == null) return Reply.error('INVALID_ARGS', 'Missing thread');
     final detail = await _scrapeThread(id);
     if (detail == null) return Reply.error('NOT_FOUND', 'That thread is private, moved or deleted');
@@ -1199,6 +1199,8 @@ Map<String, dynamic> settingsFacets({
           },
       ],
     };
+
+Object? _field(Object? value, String key) => value is Map ? value[key] : null;
 
 int? _threadId(Object? value) {
   final id = int.tryParse('$value', radix: 10);
