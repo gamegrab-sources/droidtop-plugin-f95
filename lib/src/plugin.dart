@@ -518,11 +518,18 @@ class F95Plugin {
   static const int scrapeCacheMs = 7 * 24 * 60 * 60 * 1000;
 
   Future<Map<String, dynamic>?> _fresh(String name) async {
-    final kept = await services.readJson(name);
-    if (kept is! Map) return null;
-    final at = (kept['at'] as num?)?.toInt() ?? 0;
+    final Object? kept;
+    try {
+      kept = await services.readJson(name);
+    } on HostError {
+      return null;
+    }
+    if (kept is! Map<String, dynamic>) return null;
+    final timestamp = kept['at'];
+    if (timestamp is! int) return null;
+    final at = timestamp;
     final age = _now() - at;
-    return age >= 0 && age < scrapeCacheMs ? kept.cast<String, dynamic>() : null;
+    return age >= 0 && age < scrapeCacheMs ? kept : null;
   }
 
   Future<void> _keep(String name, Map<String, dynamic> value) async {
@@ -537,11 +544,9 @@ class F95Plugin {
   Future<List<MapEntry<String, int>>> _scrapeSearch(String key, String query) async {
     final name = 'cache/search-$key.json';
     final kept = await _fresh(name);
-    if (kept != null) {
-      return [
-        for (final t in (kept['threads'] as List? ?? const []).whereType<Map>())
-          if ((t['id'] as num?) != null) MapEntry('${t['title'] ?? ''}', (t['id'] as num).toInt()),
-      ];
+    final threads = kept?['threads'];
+    if (threads is List && threads.every((row) => row is Map && row['id'] is int && row['title'] is String)) {
+      return [for (final t in threads.cast<Map>()) MapEntry(t['title'] as String, t['id'] as int)];
     }
     final found = [for (final t in await client.search(query, rows: 15)) MapEntry(t.title, t.id)];
     await _keep(name, {'threads': [for (final t in found) {'id': t.value, 'title': t.key}]});

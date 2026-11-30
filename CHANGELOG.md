@@ -3,6 +3,10 @@
 Every working build of `main` is a release (`v<version>-<CI run>`); the
 declared version moves with every change to the plugin's sources.
 
+## 0.8.31
+
+- Recover metadata searches when the saved search cache cannot be read.
+
 ## 0.8.30
 
 - Report incomplete thread details without replacing the last known game record.
