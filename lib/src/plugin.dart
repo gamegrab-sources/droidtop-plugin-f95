@@ -47,6 +47,14 @@ class F95Plugin {
   final Services services;
   final F95Client? _client;
   final int Function() _now;
+  Future<void> _watchListQueue = Future<void>.value();
+
+  // Each watch-list operation reads and writes the same local context.
+  Future<T> _withWatchList<T>(Future<T> Function() operation) {
+    final result = _watchListQueue.then((_) => operation());
+    _watchListQueue = result.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    return result;
+  }
 
   F95Client get client => _client ?? F95Client(services);
 
@@ -542,7 +550,9 @@ class F95Plugin {
 
   /// The record page's watch switch, a job (droidtop docs/plugin-api.md 1.10, item.page `toggle`): the thread is
   /// watched or unwatched here at once, then the watch list is synced, which sends the change to F95zone.
-  Future<String> setWatched(Map<String, dynamic> args) async {
+  Future<String> setWatched(Map<String, dynamic> args) => _withWatchList(() => _setWatched(args));
+
+  Future<String> _setWatched(Map<String, dynamic> args) async {
     final id = int.tryParse('${args['id'] ?? ''}');
     if (id == null) return 'Missing thread';
     final on = args['value'] == true || '${args['value']}' == 'true';
@@ -564,7 +574,7 @@ class F95Plugin {
           ? 'On your watch list here. Sign in to F95zone to send it there'
           : 'Off your watch list here. Sign in to F95zone to send it there';
     }
-    return await syncWatched();
+    return await _syncWatched();
   }
 
   /// Publishes the watched threads as the context's copy (`context.publish`), which droidtop syncs with the paired
@@ -582,7 +592,9 @@ class F95Plugin {
 
   /// The `context.received` event: droidtop made a merged copy current; it is brought into the watch list here. A
   /// thread watched or unwatched by it is sent to F95zone at the next watch-list sync.
-  Future<bool> takeReceived() async {
+  Future<bool> takeReceived() => _withWatchList(_takeReceived);
+
+  Future<bool> _takeReceived() async {
     final copy = await services.contextCopy(contextId);
     final records = ((copy['records'] as Map?) ?? const {}).cast<String, dynamic>();
     final context = Context.fromJson(await services.readJson(_contextFile));
@@ -593,7 +605,9 @@ class F95Plugin {
 
   /// Reads the watch list from F95zone, sends it what was changed here, and
   /// keeps the result as the plugin's context (docs/CONTEXT.md).
-  Future<String> syncWatched() async {
+  Future<String> syncWatched() => _withWatchList(_syncWatched);
+
+  Future<String> _syncWatched() async {
     if (!await services.signedIn()) return 'Sign in to F95zone first';
     final context = Context.fromJson(await services.readJson(_contextFile));
     final site = <int, String>{};
