@@ -3,6 +3,10 @@
 Every working build of `main` is a release (`v<version>-<CI run>`); the
 declared version moves with every change to the plugin's sources.
 
+## 0.8.16
+
+- Explain how to retry a sign-in that did not finish from a game page.
+
 ## 0.8.15
 
 - Continue syncing watches if Droidtop cannot update the F95Zone account label.
