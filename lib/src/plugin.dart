@@ -540,7 +540,7 @@ class F95Plugin {
   Future<Map<String, dynamic>> _facets(String target) async {
     if (target != settingsTarget) return {'facets': <Map<String, dynamic>>[]};
     final signedIn = await services.signedIn();
-    final context = Context.fromJson(await services.readJson(_contextFile));
+    final context = await _readWatchContext();
     return settingsFacets(signedIn: signedIn, watched: context.active.length, syncedAt: context.siteSyncedAt);
   }
 
@@ -559,7 +559,7 @@ class F95Plugin {
       throw HostError('INVALID_ARGS', 'Choose whether to watch this thread.');
     }
     final on = value == true || value == 'true';
-    final context = await _readWatchContextForWrite();
+    final context = await _readWatchContext();
     final now = context.nextWatchTimestamp(_now());
     final known = context.watched[id];
     if (known == null) {
@@ -623,7 +623,7 @@ class F95Plugin {
     })) {
       throw HostError('FAILED', 'The paired device sent an unreadable watch list.');
     }
-    final context = await _readWatchContextForWrite();
+    final context = await _readWatchContext();
     final changed = context.takeCopy(records.cast<String, dynamic>(), context.nextWatchTimestamp(_now()));
     if (changed) await services.writeJson(_contextFile, context.toJson(), atomic: true);
     return changed;
@@ -647,7 +647,7 @@ class F95Plugin {
       await services.setSettingText('sync', sub: 'Sign in to sync your watch list');
       throw HostError('SIGN_IN_REQUIRED', 'Sign in to F95zone first');
     }
-    final context = await _readWatchContextForWrite();
+    final context = await _readWatchContext();
     final site = <int, String>{};
     String? csrf;
     for (var page = 1; page <= 50; page++) {
@@ -713,7 +713,7 @@ class F95Plugin {
     return 'Watch list: ${context.active.length} threads${sent > 0 ? ', $sent changes sent to F95zone' : ''}';
   }
 
-  Future<Context> _readWatchContextForWrite() async {
+  Future<Context> _readWatchContext() async {
     final saved = await services.readJson(_contextFile, preserveOnError: true);
     if (saved == null) return Context();
     const message = 'Saved watch data could not be read. Try again later.';
