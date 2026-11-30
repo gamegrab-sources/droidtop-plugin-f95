@@ -199,8 +199,10 @@ class Context {
       } else if (!known.watched && known.changedAt <= siteSyncedAt) {
         known
           ..watched = true
-          ..changedAt = now;
-      } else if (known.name.isEmpty) {
+          ..changedAt = now
+          ..fieldAt['watched'] = now;
+      }
+      if (known != null && known.name.isEmpty) {
         known.name = entry.value;
       }
     }
@@ -208,7 +210,8 @@ class Context {
       if (known.watched && !site.containsKey(known.id) && known.changedAt <= siteSyncedAt) {
         known
           ..watched = false
-          ..changedAt = now;
+          ..changedAt = now
+          ..fieldAt['watched'] = now;
       }
     }
     siteSyncedAt = now;
