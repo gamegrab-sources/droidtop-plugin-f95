@@ -192,12 +192,11 @@ class F95Plugin {
     final PluginState state;
     try {
       final saved = await services.readJson(_stateFile, preserveOnError: true);
-      if (saved != null && (saved is! Map || saved['checks'] is! List)) {
-        throw HostError('FAILED', 'Saved update history is incomplete.');
-      }
       state = PluginState.fromJson(saved);
     } on HostError {
       throw HostError('FAILED', 'Could not read saved F95Zone update history. Try again later.');
+    } on FormatException {
+      throw HostError('FAILED', 'Saved F95Zone update history is incomplete. The file was kept.');
     }
     final f95 = client;
     // F95Checker's index first; when it cannot answer (down, a browser check, a web page instead of data), each thread

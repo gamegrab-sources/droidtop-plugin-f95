@@ -249,10 +249,21 @@ class PluginState {
   Map<String, dynamic> toJson() => {'format': 1, 'checks': checks.values.map((c) => c.toJson()).toList()};
 
   static PluginState fromJson(Object? raw) {
-    if (raw is! Map) return PluginState();
-    final list = (raw['checks'] as List?) ?? const [];
-    return PluginState(checks: {
-      for (final item in list.whereType<Map>()) (item['id'] as num).toInt(): ThreadCheck.fromJson(item.cast<String, dynamic>()),
-    });
+    if (raw == null) return PluginState();
+    final rows = raw is Map ? raw['checks'] : null;
+    if (rows is! List) throw const FormatException('Missing update history');
+    final checks = <int, ThreadCheck>{};
+    for (final row in rows) {
+      if (row is! Map<String, dynamic>) throw const FormatException('Invalid update entry');
+      final id = row['id'];
+      final stamp = row['stamp'];
+      if (id is! int || id <= 0 || checks.containsKey(id) ||
+          (stamp != null && stamp is! int) ||
+          ['version', 'title', 'notified'].any((key) => row[key] != null && row[key] is! String)) {
+        throw const FormatException('Invalid update entry');
+      }
+      checks[id] = ThreadCheck.fromJson(row);
+    }
+    return PluginState(checks: checks);
   }
 }

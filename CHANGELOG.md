@@ -3,6 +3,10 @@
 Every working build of `main` is a release (`v<version>-<CI run>`); the
 declared version moves with every change to the plugin's sources.
 
+## 0.8.37
+
+- Preserve the update history file if it contains incomplete entries.
+
 ## 0.8.36
 
 - Keep saved update history when a check cannot read it.
