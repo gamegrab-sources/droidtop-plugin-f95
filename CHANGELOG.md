@@ -3,6 +3,10 @@
 Every working build of `main` is a release (`v<version>-<CI run>`); the
 declared version moves with every change to the plugin's sources.
 
+## 0.8.18
+
+- Confirm whether the selected thread is watched after a successful sync.
+
 ## 0.8.17
 
 - Show the watch-list sync result after signing in from a game page.
