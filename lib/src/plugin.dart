@@ -188,7 +188,17 @@ class F95Plugin {
   /// way), and one notification for new versions found.
   Future<Map<String, dynamic>> _check(Map<String, dynamic> args) async {
     final ids = ((args['ids'] as List?) ?? const []).map((e) => int.tryParse('$e')).whereType<int>().toSet().toList();
-    final state = PluginState.fromJson(await services.readJson(_stateFile));
+    if (ids.isEmpty) return Reply.ok({'answers': <Object>[]});
+    final PluginState state;
+    try {
+      final saved = await services.readJson(_stateFile, preserveOnError: true);
+      if (saved != null && (saved is! Map || saved['checks'] is! List)) {
+        throw HostError('FAILED', 'Saved update history is incomplete.');
+      }
+      state = PluginState.fromJson(saved);
+    } on HostError {
+      throw HostError('FAILED', 'Could not read saved F95Zone update history. Try again later.');
+    }
     final f95 = client;
     // F95Checker's index first; when it cannot answer (down, a browser check, a web page instead of data), each thread
     // is read from F95zone itself (Droidtop/tracker#837), and what the index said is kept for the log line.
