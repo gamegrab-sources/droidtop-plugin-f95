@@ -818,13 +818,18 @@ int? mirrorFor(ThreadDetail detail, String link) {
 /// left out.
 Map<int, String> mirrorAddresses(ThreadDetail d, String html) => {
       for (var i = 0; i < d.mirrors.length; i++)
-        if (_mirrorAddress(d, d.mirrors[i], html) case final String url when url.startsWith('https://') && url.length <= 2048) i: url,
+        if (_mirrorAddress(d, d.mirrors[i], html) case final String url when url.length <= 2048) i: url,
     };
 
-String? _mirrorAddress(ThreadDetail detail, Mirror mirror, String html) => resolveMirror(
-      html, mirror.selector, label: mirror.label, section: mirror.section,
-      otherSections: detail.mirrors.map((entry) => entry.section).toSet(),
-    );
+String? _mirrorAddress(ThreadDetail detail, Mirror mirror, String html) {
+  final address = resolveMirror(
+    html, mirror.selector, label: mirror.label, section: mirror.section,
+    otherSections: detail.mirrors.map((entry) => entry.section).toSet(),
+  );
+  if (address == null) return null;
+  final uri = Uri.tryParse(address);
+  return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty && uri.userInfo.isEmpty ? address : null;
+}
 
 /// The systems a thread's download heading names ("Win/Linux" is Windows and Linux), in droidtop's words and order
 /// (droidtop docs/plugin-api.md 1.10, the download bundle's `systems`; Droidtop/tracker#617). Empty for a heading that
