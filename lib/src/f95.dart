@@ -642,7 +642,10 @@ class F95Client {
     await _spaced();
     final answer = await services.http('$index/fast?ids=${batch.join(',')}');
     if (answer.status != 200 && checkPage(answer.body)) throw HostError('FAILED', indexNotData(answer.body));
+    if (answer.status == 429) throw HostError('RATE_LIMITED', 'The F95Zone update index asked to slow down.');
     if (answer.status >= 500 || indexDown(answer.body)) throw HostError('FAILED', "F95Checker's index is down.");
+    if (answer.status == 400) return null;
+    if (answer.status != 200) throw HostError('FAILED', httpError("F95Checker's index", answer.status));
     return parseFastCheck(answer.body, batch);
   }
 
@@ -676,6 +679,7 @@ class F95Client {
     await _spaced();
     final answer = await services.http('$index/full/$id?ts=$stamp');
     if (answer.status != 200 && checkPage(answer.body)) throw HostError('FAILED', indexNotData(answer.body));
+    if (answer.status == 429) throw HostError('RATE_LIMITED', 'The F95Zone update index asked to slow down.');
     if (answer.status == 400 || answer.status == 403 || answer.status == 404) return null;
     if (answer.status >= 500 || indexDown(answer.body)) throw HostError('FAILED', "F95Checker's index is down.");
     if (answer.status != 200) throw HostError('FAILED', httpError("F95Checker's index", answer.status));

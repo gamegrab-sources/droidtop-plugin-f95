@@ -210,7 +210,8 @@ class F95Plugin {
     Map<int, int>? stamps;
     try {
       stamps = await f95.fastCheck(ids);
-    } on HostError {
+    } on HostError catch (error) {
+      if (error.code == 'RATE_LIMITED') rethrow;
       stamps = null;
     }
     final answers = <Map<String, dynamic>>[];
@@ -227,7 +228,8 @@ class F95Plugin {
           ThreadDetail? detail;
           try {
             detail = await f95.full(id, stamp: stamp);
-          } on HostError {
+          } on HostError catch (error) {
+            if (error.code == 'RATE_LIMITED') rethrow;
             detail = null;
           }
           if (detail == null) {
