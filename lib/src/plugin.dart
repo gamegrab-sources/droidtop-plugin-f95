@@ -666,7 +666,7 @@ class F95Plugin {
         throw HostError('FAILED', 'F95zone repeated a watch-list page. Try syncing again later.');
       }
       site.addAll(found);
-      if (!answer.body.contains('pageNav-jump--next')) break;
+      if (!_hasNextWatchPage(answer.body)) break;
       if (page == 50 || found.isEmpty) {
         throw HostError('FAILED', 'F95zone did not send the complete watch list. Try again later.');
       }
@@ -751,6 +751,13 @@ Map<int, String> watchedThreads(String html) {
     out[id] = m.group(2)!.replaceAll(RegExp(r'<[^>]+>'), '').replaceAll('&amp;', '&').replaceAll(RegExp(r'\s+'), ' ').trim();
   }
   return out;
+}
+
+bool _hasNextWatchPage(String html) {
+  final linkClass = RegExp(r'''<a(?=\s)[^>]*\sclass\s*=\s*(["'])(.*?)\1''', caseSensitive: false, dotAll: true);
+  return linkClass.allMatches(html).any(
+    (match) => match.group(2)!.split(RegExp(r'\s+')).contains('pageNav-jump--next'),
+  );
 }
 
 // --------------------------------------------------------------- views
