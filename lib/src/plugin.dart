@@ -751,7 +751,12 @@ Map<int, String> watchedThreads(String html) {
     if (id == null) {
       throw HostError('FAILED', 'F95zone sent a watch-list entry the plugin could not read. Try syncing again later.');
     }
-    out[id] = m.group(2)!.replaceAll(RegExp(r'<[^>]+>'), '').replaceAll('&amp;', '&').replaceAll(RegExp(r'\s+'), ' ').trim();
+    final name = m.group(2)!.replaceAll(RegExp(r'<[^>]+>'), '').replaceAll('&amp;', '&').replaceAll(RegExp(r'\s+'), ' ').trim();
+    final previous = out[id];
+    if (previous != null && previous.isNotEmpty && name.isNotEmpty && previous != name) {
+      throw HostError('FAILED', 'F95zone sent conflicting entries for one watched thread. Try syncing again later.');
+    }
+    if (previous == null || previous.isEmpty) out[id] = name;
   }
   return out;
 }
