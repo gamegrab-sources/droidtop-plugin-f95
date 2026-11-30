@@ -550,7 +550,12 @@ class F95Plugin {
     if (target != settingsTarget) return {'facets': <Map<String, dynamic>>[]};
     final signedIn = await services.signedIn();
     final context = await _readWatchContext();
-    return settingsFacets(signedIn: signedIn, watched: context.active.length, syncedAt: context.siteSyncedAt);
+    return settingsFacets(
+      signedIn: signedIn,
+      watched: context.active.length,
+      syncedAt: context.siteSyncedAt,
+      pending: context.watched.values.where((entry) => entry.watchChangedAt > context.siteSyncedAt).length,
+    );
   }
 
   /// The record page's watch switch, a job (droidtop docs/plugin-api.md 1.10, item.page `toggle`): the thread is
@@ -1051,7 +1056,12 @@ const String settingsTarget = 'settings.page';
 /// `ui.facets` on the settings page: the watch list. The F95zone account is droidtop's own account row on this
 /// plugin's page (droidtop docs/SPEC.md 12a, "A plugin's site account"), so no facet signs in, names the account or
 /// signs out.
-Map<String, dynamic> settingsFacets({required bool signedIn, required int watched, required int syncedAt}) => {
+Map<String, dynamic> settingsFacets({
+  required bool signedIn,
+  required int watched,
+  required int syncedAt,
+  int pending = 0,
+}) => {
       'facets': [
         if (signedIn)
           {
@@ -1060,7 +1070,9 @@ Map<String, dynamic> settingsFacets({required bool signedIn, required int watche
             'v': 1,
             'targets': [settingsTarget],
             'label': 'Sync the watch list now',
-            'sub': '$watched watched threads${syncedAt > 0 ? '' : ', never synced'}',
+            'sub': pending > 0
+                ? '$watched watched threads, $pending waiting to sync'
+                : '$watched watched threads${syncedAt > 0 ? '' : ', never synced'}',
             'call': {'op': 'syncWatched', 'kind': 'job'},
           }
         else
@@ -1071,7 +1083,9 @@ Map<String, dynamic> settingsFacets({required bool signedIn, required int watche
             'targets': [settingsTarget],
             'label': 'Watch list',
             'value': '$watched threads',
-            'sub': "Syncs with F95zone once you sign in on droidtop's F95zone account row, on this plugin's page.",
+            'sub': pending > 0
+                ? '$pending waiting to sync. Sign in to F95Zone to send them.'
+                : 'Sign in to F95Zone on this plugin page to sync.',
           },
       ],
     };
