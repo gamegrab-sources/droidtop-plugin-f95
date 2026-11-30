@@ -148,13 +148,21 @@ class F95Plugin {
     if (event == 'web.session.signed_in') {
       try {
         await syncWatched();
-      } on HostError {
-        // The name and the list are read again at the next sync; the sign-in itself is kept.
+      } on HostError catch (error) {
+        if (error.code != 'SIGN_IN_REQUIRED') await _showBackgroundSyncFailure();
       } on FormatException {
-        // As above.
+        await _showBackgroundSyncFailure();
       }
     }
     return {'ok': true};
+  }
+
+  Future<void> _showBackgroundSyncFailure() async {
+    try {
+      await services.setSettingText('sync', sub: 'Watch-list sync stopped. Try syncing again.');
+    } on HostError {
+      // Settings feedback is best effort and does not change the saved sign-in.
+    }
   }
 
   Map<String, dynamic> _done(String message, [Map<String, String> more = const {}]) =>

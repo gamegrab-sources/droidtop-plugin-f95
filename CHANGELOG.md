@@ -3,6 +3,10 @@
 Every working build of `main` is a release (`v<version>-<CI run>`); the
 declared version moves with every change to the plugin's sources.
 
+## 0.8.12
+
+- Show a retry hint when automatic watch-list sync stops after sign-in.
+
 ## 0.8.11
 
 - Keep cached watches when an empty response does not explicitly identify an empty watch list.
