@@ -183,8 +183,9 @@ class Context {
         changed = true;
       }
     }
+    final sharedSetChanged = keys.length != copyKeys.length || !keys.containsAll(copyKeys);
     copyKeys = keys;
-    return changed;
+    return changed || sharedSetChanged;
   }
 
   /// The watch list as F95zone shows it now ([site]: thread id -> title), taken
