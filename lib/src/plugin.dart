@@ -647,7 +647,7 @@ class F95Plugin {
     String? csrf;
     for (var page = 1; page <= 50; page++) {
       final answer = await services.http('https://f95zone.to/watched/threads?page=$page', session: true);
-      _requireWatchPage(answer);
+      await _requireWatchPage(answer);
       final token = csrfToken(answer.body);
       if (token == null) throw HostError('FAILED', 'F95zone sent a page without its watch-list form. Try again later.');
       csrf ??= token;
@@ -681,7 +681,7 @@ class F95Plugin {
           headers: {'Content-Type': 'application/x-www-form-urlencoded'},
           body: '_xfToken=${Uri.encodeQueryComponent(csrf)}&_xfResponseType=json&_xfWithData=1${change.value ? '' : '&stop=1'}',
         );
-        _requireWatchPage(answer);
+        await _requireWatchPage(answer);
         Object? result;
         try {
           result = jsonDecode(answer.body);
@@ -707,21 +707,21 @@ class F95Plugin {
     await services.setSettingText('sync', sub: '${context.active.length} watched threads');
     return 'Watch list: ${context.active.length} threads${sent > 0 ? ', $sent changes sent to F95zone' : ''}';
   }
+  // An incomplete snapshot must never turn missing pages into remote removals.
+  Future<void> _requireWatchPage(HttpAnswer answer) async {
+    if (checkPage(answer.body)) throw HostError('BROWSER_CHECK_REQUIRED', 'F95zone showed a browser check.');
+    if (_signedOutPage(answer)) {
+      await _endSession();
+      throw HostError('SIGN_IN_REQUIRED', 'Sign in to F95zone again before syncing the watch list.');
+    }
+    if (answer.status == 429) throw HostError('RATE_LIMITED', 'F95zone asked to slow down.');
+    if (answer.status != 200) throw HostError('FAILED', httpError('F95zone', answer.status));
+  }
 }
 
 // A guest marker on an error page does not prove the saved session has ended.
 bool _signedOutPage(HttpAnswer answer) =>
     answer.status == 401 || (answer.status == 200 && guestPage(answer.body));
-
-// An incomplete snapshot must never turn missing pages into remote removals.
-void _requireWatchPage(HttpAnswer answer) {
-  if (checkPage(answer.body)) throw HostError('BROWSER_CHECK_REQUIRED', 'F95zone showed a browser check.');
-  if (_signedOutPage(answer)) {
-    throw HostError('SIGN_IN_REQUIRED', 'Sign in to F95zone again before syncing the watch list.');
-  }
-  if (answer.status == 429) throw HostError('RATE_LIMITED', 'F95zone asked to slow down.');
-  if (answer.status != 200) throw HostError('FAILED', httpError('F95zone', answer.status));
-}
 
 /// The signed-in member's name from a XenForo page's navigation, or null.
 String? accountName(String html) {
