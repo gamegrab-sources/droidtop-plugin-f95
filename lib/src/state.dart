@@ -68,6 +68,8 @@ class WatchedThread {
   /// When each field last changed on this side (ms), for the merge's conflict rules (docs/CONTEXT.md).
   final Map<String, int> fieldAt;
 
+  int get watchChangedAt => fieldAt['watched'] ?? changedAt;
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,
@@ -168,6 +170,8 @@ class Context {
       });
       void update(String field, bool differs, void Function() apply) {
         if (!differs) return;
+        // Older records used changedAt for the watch itself. Preserve it before editing metadata.
+        w.fieldAt.putIfAbsent('watched', () => w.changedAt);
         apply();
         w.fieldAt[field] = now;
         w.changedAt = now;
@@ -206,7 +210,7 @@ class Context {
       final known = watched[entry.key];
       if (known == null) {
         watched[entry.key] = WatchedThread(id: entry.key, name: entry.value, changedAt: now);
-      } else if (!known.watched && known.changedAt <= siteSyncedAt) {
+      } else if (!known.watched && known.watchChangedAt <= siteSyncedAt) {
         known
           ..watched = true
           ..changedAt = now
@@ -217,7 +221,7 @@ class Context {
       }
     }
     for (final known in watched.values) {
-      if (known.watched && !site.containsKey(known.id) && known.changedAt <= siteSyncedAt) {
+      if (known.watched && !site.containsKey(known.id) && known.watchChangedAt <= siteSyncedAt) {
         known
           ..watched = false
           ..changedAt = now
@@ -230,7 +234,7 @@ class Context {
   /// Changes made here since the last read that F95zone does not have yet: thread id -> watch (true) or unwatch.
   Map<int, bool> pendingForSite(Map<int, String> site) => {
         for (final w in watched.values)
-          if (w.changedAt > siteSyncedAt && w.watched != site.containsKey(w.id)) w.id: w.watched,
+          if (w.watchChangedAt > siteSyncedAt && w.watched != site.containsKey(w.id)) w.id: w.watched,
       };
 }
 
