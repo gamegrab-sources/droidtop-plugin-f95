@@ -354,7 +354,7 @@ class F95Plugin {
     } on HostError {
       // The game page still works when the plugin cannot establish its watch state.
     }
-    final item = itemPageOf(detail, addresses: addresses, watched: watched, watchPending: watchPending);
+    final item = itemPageOf(detail, addresses: addresses, watched: watched, watchPending: watchPending, watchUnavailable: watched == null);
     if (watched == null || watchPending) item['ttl'] = 60;
     return Reply.ok({'items': [item]});
   }
@@ -940,6 +940,7 @@ Map<String, dynamic> itemPageOf(
   Map<int, String> addresses = const {},
   bool? watched,
   bool watchPending = false,
+  bool watchUnavailable = false,
 }) => {
       'source': 'f95zone',
       'id': '${d.id}',
@@ -990,7 +991,15 @@ Map<String, dynamic> itemPageOf(
             {'kind': 'source', 'label': 'F95zone thread', 'url': d.url},
           ],
         },
-        if (watched != null)
+        if (watchUnavailable)
+          {
+            'id': 'watch',
+            'kind': 'info',
+            'v': 1,
+            'label': 'Watch list',
+            'sub': 'Could not read the saved watch list. Try reopening the game page.',
+          }
+        else if (watched != null)
           {
             'id': 'watch',
             'kind': 'toggle',
