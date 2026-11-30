@@ -121,10 +121,7 @@ class Services {
         }
         bytes.addAll(chunk);
         if (eof) break;
-        if (chunk.isEmpty) {
-          if (preserveOnError) throw const FormatException('Incomplete data');
-          break;
-        }
+        if (chunk.isEmpty) throw const FormatException('Incomplete data');
       }
       if (bytes.isEmpty && !preserveOnError) return null;
       final value = jsonDecode(utf8.decode(bytes));
