@@ -104,12 +104,23 @@ class Services {
   /// The plugin's own file [name] as JSON, or null when there is none.
   Future<Object?> readJson(String name, {bool preserveOnError = false}) async {
     final bytes = <int>[];
+    int? expectedSize;
     try {
       while (true) {
         final data = await _data('data', 'read', {'name': name, 'offset': bytes.length, 'length': _chunk, 'as': 'base64'});
         final chunk = base64Decode(data['base64']?.toString() ?? '');
+        final eof = data['eof'] == true;
+        if (preserveOnError) {
+          final size = data['size'];
+          final end = bytes.length + chunk.length;
+          if (size is! int || (expectedSize != null && size != expectedSize) ||
+              end > size || eof != (end == size)) {
+            throw const FormatException('Inconsistent data size');
+          }
+          expectedSize = size;
+        }
         bytes.addAll(chunk);
-        if (data['eof'] == true) break;
+        if (eof) break;
         if (chunk.isEmpty) {
           if (preserveOnError) throw const FormatException('Incomplete data');
           break;
