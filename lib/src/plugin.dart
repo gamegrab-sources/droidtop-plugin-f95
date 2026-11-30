@@ -716,16 +716,23 @@ class F95Plugin {
   Future<Context> _readWatchContextForWrite() async {
     final saved = await services.readJson(_contextFile, preserveOnError: true);
     if (saved == null) return Context();
-    if (saved is! Map || saved['watched'] is! List ||
-        (saved['watched'] as List).any((row) => row is! Map || row['id'] is! num)) {
-      throw HostError('FAILED', 'Saved watch data could not be read. Try again later.');
+    const message = 'Saved watch data could not be read. Try again later.';
+    final watched = saved is Map ? saved['watched'] : null;
+    if (watched is! List) throw HostError('FAILED', message);
+    final ids = <int>{};
+    for (final row in watched) {
+      final id = row is Map ? row['id'] : null;
+      if (id is! num || !id.isFinite || id <= 0 || id != id.toInt() || !ids.add(id.toInt())) {
+        throw HostError('FAILED', message);
+      }
     }
     try {
       return Context.fromJson(saved);
     } on TypeError {
-      throw HostError('FAILED', 'Saved watch data could not be read. Try again later.');
+      throw HostError('FAILED', message);
     }
   }
+
   // An incomplete snapshot must never turn missing pages into remote removals.
   Future<void> _requireWatchPage(HttpAnswer answer) async {
     if (checkPage(answer.body)) throw HostError('BROWSER_CHECK_REQUIRED', 'F95zone showed a browser check.');
