@@ -48,6 +48,7 @@ class F95Plugin {
   final F95Client? _client;
   final int Function() _now;
   Future<void> _watchListQueue = Future<void>.value();
+  Future<String>? _queuedSync;
 
   // Each watch-list operation reads and writes the same local context.
   Future<T> _withWatchList<T>(Future<T> Function() operation) {
@@ -550,7 +551,10 @@ class F95Plugin {
 
   /// The record page's watch switch, a job (droidtop docs/plugin-api.md 1.10, item.page `toggle`): the thread is
   /// watched or unwatched here at once, then the watch list is synced, which sends the change to F95zone.
-  Future<String> setWatched(Map<String, dynamic> args) => _withWatchList(() => _setWatched(args));
+  Future<String> setWatched(Map<String, dynamic> args) {
+    _queuedSync = null;
+    return _withWatchList(() => _setWatched(args));
+  }
 
   Future<String> _setWatched(Map<String, dynamic> args) async {
     final id = int.tryParse('${args['id'] ?? ''}');
@@ -604,7 +608,10 @@ class F95Plugin {
 
   /// The `context.received` event: droidtop made a merged copy current; it is brought into the watch list here. A
   /// thread watched or unwatched by it is sent to F95zone at the next watch-list sync.
-  Future<bool> takeReceived() => _withWatchList(_takeReceived);
+  Future<bool> takeReceived() {
+    _queuedSync = null;
+    return _withWatchList(_takeReceived);
+  }
 
   Future<bool> _takeReceived() async {
     final copy = await services.contextCopy(contextId);
@@ -628,7 +635,16 @@ class F95Plugin {
 
   /// Reads the watch list from F95zone, sends it what was changed here, and
   /// keeps the result as the plugin's context (docs/CONTEXT.md).
-  Future<String> syncWatched() => _withWatchList(_syncWatched);
+  Future<String> syncWatched() {
+    final queued = _queuedSync;
+    if (queued != null) return queued;
+    late final Future<String> sync;
+    sync = _withWatchList(_syncWatched).whenComplete(() {
+      if (identical(_queuedSync, sync)) _queuedSync = null;
+    });
+    _queuedSync = sync;
+    return sync;
+  }
 
   Future<String> _syncWatched() async {
     if (!await services.signedIn()) return 'Sign in to F95zone first';
