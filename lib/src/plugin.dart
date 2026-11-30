@@ -327,7 +327,8 @@ class F95Plugin {
     // Each mirror's address, read once from the thread page now (links are for members), so droidtop keeps it with the
     // record and opens it itself in its web view; nothing is fetched again to download (droidtop Droidtop/tracker#599).
     Map<int, String> addresses = const {};
-    if (detail.mirrors.isNotEmpty && await _signInStatus() == true) {
+    final signIn = detail.mirrors.isEmpty ? false : await _signInStatus();
+    if (signIn == true) {
       try {
         final page = await services.http(detail.url, session: true);
         final browserCheck = checkPage(page.body);
@@ -355,7 +356,8 @@ class F95Plugin {
       // The game page still works when the plugin cannot establish its watch state.
     }
     final item = itemPageOf(detail, addresses: addresses, watched: watched, watchPending: watchPending, watchUnavailable: watched == null);
-    if (watched == null || watchPending) item['ttl'] = 60;
+    final mirrorLookupIncomplete = signIn == null || (signIn == true && addresses.length < detail.mirrors.length);
+    if (watched == null || watchPending || mirrorLookupIncomplete) item['ttl'] = 60;
     return Reply.ok({'items': [item]});
   }
 
