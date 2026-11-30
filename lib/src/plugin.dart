@@ -695,7 +695,11 @@ class F95Plugin {
     try {
       return await _syncWatchedOnce();
     } on HostError catch (error) {
-      if (error.code != 'SIGN_IN_REQUIRED') await _setWatchSyncStatus('Watch-list sync stopped. Try syncing again.');
+      if (error.code == 'SIGN_IN_STATUS_UNAVAILABLE') {
+        await _setWatchSyncStatus('Could not check sign-in. Sync to try again.');
+      } else if (error.code != 'SIGN_IN_REQUIRED') {
+        await _setWatchSyncStatus('Watch-list sync stopped. Try syncing again.');
+      }
       rethrow;
     } on FormatException {
       await _setWatchSyncStatus('Watch-list sync stopped. Try syncing again.');
@@ -704,7 +708,11 @@ class F95Plugin {
   }
 
   Future<String> _syncWatchedOnce() async {
-    if (!await services.signedIn()) {
+    final signedIn = await _signInStatus();
+    if (signedIn == null) {
+      throw HostError('SIGN_IN_STATUS_UNAVAILABLE', 'Droidtop couldn’t check your F95Zone sign-in. Check the account in F95Zone settings, then sync again.');
+    }
+    if (!signedIn) {
       await _setWatchSyncStatus('Sign in to sync your watch list');
       throw HostError('SIGN_IN_REQUIRED', 'Sign in to F95zone first');
     }
