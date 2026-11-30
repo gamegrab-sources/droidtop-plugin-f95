@@ -611,7 +611,12 @@ class F95Plugin {
     final records = copy['records'];
     if (records is! Map || records.entries.any((entry) {
       final key = entry.key;
-      return key is! String || (int.tryParse(key) ?? 0) <= 0 || entry.value is! Map;
+      final row = entry.value;
+      if (key is! String || (int.tryParse(key) ?? 0) <= 0 || row is! Map) return true;
+      return const ['name', 'version', 'installed', 'finished', 'notes'].any((field) {
+        final value = row[field];
+        return value != null && value is! String;
+      });
     })) {
       throw HostError('FAILED', 'The paired device sent an unreadable watch list.');
     }
