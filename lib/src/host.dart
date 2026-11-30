@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/services.dart';
 
@@ -138,7 +139,7 @@ class Services {
 
   /// Writes [value] as JSON to the plugin's own file [name], in chunks the data API takes.
   Future<void> writeJson(String name, Object? value, {bool atomic = false}) async {
-    final destination = atomic ? '$name.pending' : name;
+    final destination = atomic ? '$name.${Random.secure().nextInt(1 << 32)}.pending' : name;
     final bytes = utf8.encode(jsonEncode(value));
     try {
       var offset = 0;
@@ -150,14 +151,14 @@ class Services {
           'append': offset != 0,
         });
         if (atomic && written['size'] != end) {
-          throw HostError('FAILED', 'Droidtop did not confirm the full watch-list write.');
+          throw HostError('FAILED', 'Droidtop did not confirm the full data write.');
         }
         offset = end;
       }
       if (atomic) {
         final result = await _data('data', 'move', {'from': destination, 'to': name});
         if (result['moved'] != true) {
-          throw HostError('FAILED', 'Could not save the watch list. The previous copy was kept.');
+          throw HostError('FAILED', 'Could not save the plugin data. The previous copy was kept.');
         }
       }
     } on HostError {
@@ -165,7 +166,7 @@ class Services {
         try {
           await _data('data', 'delete', {'name': destination});
         } on HostError {
-          // The next write replaces any staging data left behind.
+          // Cleanup is best effort; the destination has not changed.
         }
       }
       rethrow;

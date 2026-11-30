@@ -534,7 +534,7 @@ class F95Plugin {
 
   Future<void> _keep(String name, Map<String, dynamic> value) async {
     try {
-      await services.writeJson(name, {'at': _now(), ...value});
+      await services.writeJson(name, {'at': _now(), ...value}, atomic: true);
     } on HostError {
       // Over the data quota: this answer is still good, it is only not kept.
     }

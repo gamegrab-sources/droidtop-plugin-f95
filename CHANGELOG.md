@@ -3,6 +3,10 @@
 Every working build of `main` is a release (`v<version>-<CI run>`); the
 declared version moves with every change to the plugin's sources.
 
+## 0.8.33
+
+- Keep the previous metadata cache if writing its replacement is interrupted.
+
 ## 0.8.32
 
 - Retry metadata lookups if the saved response ends before its final chunk.
