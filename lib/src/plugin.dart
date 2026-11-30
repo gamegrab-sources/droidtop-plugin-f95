@@ -99,8 +99,8 @@ class F95Plugin {
           const syncFailed = 'Signed in to F95zone. The watch list could not sync. Try syncing it from F95zone settings.';
           try {
             await syncWatched();
-          } on HostError {
-            return _done(syncFailed);
+          } on HostError catch (error) {
+            return _done('Signed in to F95zone. Watch-list sync stopped: ${error.message}');
           } on FormatException {
             return _done(syncFailed);
           }
