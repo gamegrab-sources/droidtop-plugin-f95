@@ -369,7 +369,7 @@ class F95Plugin {
     return _acquireMirror(id, '${values['mirror'] ?? ''}');
   }
 
-  Future<Map<String, dynamic>> _acquireMirror(int id, String choice) async {
+  Future<Map<String, dynamic>> _acquireMirror(int id, String choice, {bool refreshExpired = true}) async {
     if (!await services.signedIn()) {
       return {'ok': false, 'error': signInForLinks};
     }
@@ -401,6 +401,9 @@ class F95Plugin {
     final opened = await services.openInSession(link);
     final download = opened.download;
     if (download == null) {
+      if (opened.expired && refreshExpired) {
+        return _acquireMirror(id, choice, refreshExpired: false);
+      }
       return {
         'ok': false,
         'error': opened.expired
