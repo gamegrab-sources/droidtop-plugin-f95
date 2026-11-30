@@ -249,7 +249,8 @@ class F95Plugin {
           continue;
         }
         check
-          ..version = page.version
+          // A thread title can omit its version even when the index knew it.
+          ..version = page.version ?? check.version
           ..title = page.name;
       }
       state.checks[id] = check;
