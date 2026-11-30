@@ -657,13 +657,15 @@ class F95Client {
     final answer = await services.http(threadUrl(id), session: true);
     if (checkPage(answer.body)) throw HostError('BROWSER_CHECK_REQUIRED', 'F95zone showed a browser check.');
     if (answer.status == 404) return null;
+    if (answer.status == 401) throw HostError('SIGN_IN_REQUIRED', 'Sign in to F95Zone to check this thread.');
     if (answer.status == 429) throw HostError('RATE_LIMITED', 'F95zone asked to slow down.');
     if (answer.status >= 400) throw HostError('FAILED', httpError('F95zone', answer.status));
     final read = parseThreadTitle(answer.body);
     if (read == null) {
-      throw HostError('FAILED', guestPage(answer.body)
-          ? 'F95zone showed this thread only to members.'
-          : "F95zone's thread page has no title this plugin can read; its layout may have changed.");
+      if (guestPage(answer.body)) {
+        throw HostError('SIGN_IN_REQUIRED', 'F95Zone showed this thread only to members. Sign in to check it.');
+      }
+      throw HostError('FAILED', "F95zone's thread page has no title this plugin can read; its layout may have changed.");
     }
     return read;
   }
