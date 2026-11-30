@@ -565,7 +565,7 @@ class F95Plugin {
     final known = context.watched[id];
     if (known == null) {
       context.watched[id] = WatchedThread(id: id, name: '${args['name'] ?? ''}', changedAt: now, watched: on);
-    } else {
+    } else if (known.watched != on) {
       known
         ..watched = on
         ..changedAt = now
