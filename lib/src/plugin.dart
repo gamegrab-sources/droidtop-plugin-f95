@@ -394,23 +394,9 @@ class F95Plugin {
     if (page.status != 200) {
       return {'ok': false, 'error': httpError('F95zone', page.status)};
     }
-    String? linkFor(Mirror candidate) =>
-        resolveMirror(page.body, candidate.selector, label: candidate.label, section: candidate.section);
-    var link = linkFor(mirror);
-    var usedMirror = mirror;
+    final link = resolveMirror(page.body, mirror.selector, label: mirror.label, section: mirror.section);
     if (link == null) {
-      // A section can identify a platform or a different package. Only try mirrors in the selected section.
-      for (final candidate in detail.mirrors) {
-        if (identical(candidate, mirror) || candidate.section != mirror.section) continue;
-        link = linkFor(candidate);
-        if (link != null) {
-          usedMirror = candidate;
-          break;
-        }
-      }
-    }
-    if (link == null) {
-      return {'ok': false, 'error': 'No download link from the selected section was found. Open the thread to choose a link.'};
+      return {'ok': false, 'error': 'The selected mirror is unavailable. Open the thread to choose a current mirror.'};
     }
     final opened = await services.openInSession(link);
     final download = opened.download;
@@ -418,7 +404,7 @@ class F95Plugin {
       final reason = opened.expired ? 'That link expired.' : 'No download started.';
       return {'ok': false, 'error': '$reason Open the thread and choose a download link.'};
     }
-    return _done('Downloading ${detail.name} from ${usedMirror.label}', {
+    return _done('Downloading ${detail.name} from ${mirror.label}', {
       'download': jsonEncode(download),
       // droidtop pins the placed game to this engine's player (plugin-api 1.6, engine hint).
       'engine': ?detail.engineId,
