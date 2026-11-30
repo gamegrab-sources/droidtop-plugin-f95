@@ -651,8 +651,8 @@ class F95Client {
   Future<({String name, String? version})?> fromPage(int id) async {
     await _spaced();
     final answer = await services.http(threadUrl(id), session: true);
-    if (answer.status == 404) return null;
     if (checkPage(answer.body)) throw HostError('BROWSER_CHECK_REQUIRED', 'F95zone showed a browser check.');
+    if (answer.status == 404) return null;
     if (answer.status == 429) throw HostError('RATE_LIMITED', 'F95zone asked to slow down.');
     if (answer.status >= 400) throw HostError('FAILED', httpError('F95zone', answer.status));
     final read = parseThreadTitle(answer.body);

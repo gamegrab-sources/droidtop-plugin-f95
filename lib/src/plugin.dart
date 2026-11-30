@@ -228,13 +228,11 @@ class F95Plugin {
           try {
             detail = await f95.full(id, stamp: stamp);
           } on HostError {
-            useIndex = false;
+            detail = null;
           }
-          if (useIndex) {
-            if (detail == null) {
-              answers.add({'id': '$id', 'gone': true});
-              continue;
-            }
+          if (detail == null) {
+            useIndex = false;
+          } else {
             check
               ..stamp = stamp
               ..version = detail.version
