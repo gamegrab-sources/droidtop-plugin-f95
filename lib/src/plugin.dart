@@ -148,16 +148,16 @@ class F95Plugin {
     if (event == 'web.session.signed_in') {
       try {
         await syncWatched();
-      } on HostError catch (error) {
-        if (error.code != 'SIGN_IN_REQUIRED') await _showBackgroundSyncFailure();
+      } on HostError {
+        // Sync updates the settings row before it reports the failure.
       } on FormatException {
-        await _showBackgroundSyncFailure();
+        // As above.
       }
     }
     return {'ok': true};
   }
 
-  Future<void> _showBackgroundSyncFailure() async {
+  Future<void> _showSyncFailure() async {
     try {
       await services.setSettingText('sync', sub: 'Watch-list sync stopped. Try syncing again.');
     } on HostError {
@@ -664,6 +664,18 @@ class F95Plugin {
   }
 
   Future<String> _syncWatched() async {
+    try {
+      return await _syncWatchedOnce();
+    } on HostError catch (error) {
+      if (error.code != 'SIGN_IN_REQUIRED') await _showSyncFailure();
+      rethrow;
+    } on FormatException {
+      await _showSyncFailure();
+      rethrow;
+    }
+  }
+
+  Future<String> _syncWatchedOnce() async {
     if (!await services.signedIn()) {
       await services.setSettingText('sync', sub: 'Sign in to sync your watch list');
       throw HostError('SIGN_IN_REQUIRED', 'Sign in to F95zone first');
