@@ -3,6 +3,10 @@
 Every working build of `main` is a release (`v<version>-<CI run>`); the
 declared version moves with every change to the plugin's sources.
 
+## 0.8.9
+
+- Confirm that a watch change was saved locally when the F95Zone sign-in check fails.
+
 ## 0.8.8
 
 - Continue F95Zone watch-list sync when the page exposes a next-page link without its usual styling.

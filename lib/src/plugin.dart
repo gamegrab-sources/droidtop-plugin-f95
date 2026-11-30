@@ -586,12 +586,12 @@ class F95Plugin {
         ..fieldAt['watched'] = now;
     }
     await _saveAndPublishContext(context);
-    if (!await services.signedIn()) {
-      return on
-          ? 'On your watch list here. Sign in to F95zone to send it there'
-          : 'Off your watch list here. Sign in to F95zone to send it there';
-    }
     try {
+      if (!await services.signedIn()) {
+        return on
+            ? 'On your watch list here. Sign in to F95zone to send it there'
+            : 'Off your watch list here. Sign in to F95zone to send it there';
+      }
       return await _syncWatched();
     } on HostError catch (error) {
       return 'Watch-list change saved here. F95zone sync stopped: ${error.message}';
