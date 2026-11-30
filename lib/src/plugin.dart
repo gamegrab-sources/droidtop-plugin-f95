@@ -636,13 +636,11 @@ class F95Plugin {
       if (result is! Map || result['status'] != 'ok') {
         throw HostError('FAILED', 'F95zone did not confirm the watch-list change. Try again later.');
       }
-      if (answer.status == 200) {
-        sent++;
-        if (change.value) {
-          site[change.key] = context.watched[change.key]?.name ?? '';
-        } else {
-          site.remove(change.key);
-        }
+      sent++;
+      if (change.value) {
+        site[change.key] = context.watched[change.key]?.name ?? '';
+      } else {
+        site.remove(change.key);
       }
     }
     context.mergeSite(site, _now());
