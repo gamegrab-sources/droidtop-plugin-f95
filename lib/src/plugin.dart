@@ -675,7 +675,7 @@ class F95Plugin {
       }
       final found = watchedThreads(answer.body);
       final hasNext = _hasNextWatchPage(answer.body);
-      if (found.isEmpty && (page > 1 || hasNext)) {
+      if (found.isEmpty && (page > 1 || hasNext || !_emptyWatchList.hasMatch(answer.body))) {
         throw HostError('FAILED', 'F95zone did not send the complete watch list. Try again later.');
       }
       if (found.keys.any(site.containsKey)) {
@@ -771,6 +771,8 @@ String? accountName(String html) {
 
 /// XenForo's CSRF token, which every form post carries (`data-csrf` on the page's root element).
 String? csrfToken(String html) => RegExp(r'''data-csrf\s*=\s*["']([^"']+)["']''').firstMatch(html)?.group(1);
+
+final _emptyWatchList = RegExp(r'>\s*You are not watching any threads[.]?\s*<', caseSensitive: false);
 
 final _primaryWatchLink = RegExp(
     r'''<a(?=\s)([^>]*\sdata-tp-primary\s*=\s*(?:"on"|'on')[^>]*)>(.*?)</a>''',

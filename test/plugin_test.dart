@@ -606,7 +606,7 @@ void main() {
         42: WatchedThread(id: 42, name: 'Pending', changedAt: 2000),
       }).toJson()));
       host.files['context.json'] = original;
-      host.web['https://f95zone.to/watched/threads?page=1'] = [200, '<html data-csrf="token"></html>'];
+      host.web['https://f95zone.to/watched/threads?page=1'] = [200, '<html data-csrf="token"><p>You are not watching any threads.</p></html>'];
       host.web['https://f95zone.to/threads/42/watch'] = [200, response];
       await expectLater(pluginOn(host).syncWatched(), throwsA(isA<HostError>().having((e) => e.code, 'code', 'FAILED')));
       expect(host.files['context.json'], original);
@@ -619,7 +619,7 @@ void main() {
     host.files['context.json'] = utf8.encode(jsonEncode(Context(siteSyncedAt: 1000, watched: {
       42: WatchedThread(id: 42, name: 'Removed on site', changedAt: 100),
     }).toJson()));
-    host.web['https://f95zone.to/watched/threads?page=1'] = [200, '<html data-csrf="token"></html>'];
+    host.web['https://f95zone.to/watched/threads?page=1'] = [200, '<html data-csrf="token"><p>You are not watching any threads.</p></html>'];
     await pluginOn(host).syncWatched();
     final saved = Context.fromJson(jsonDecode(utf8.decode(host.files['context.json']!)));
     expect(saved.watched[42]!.watched, isFalse);

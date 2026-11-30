@@ -3,6 +3,10 @@
 Every working build of `main` is a release (`v<version>-<CI run>`); the
 declared version moves with every change to the plugin's sources.
 
+## 0.8.11
+
+- Keep cached watches when an empty response does not explicitly identify an empty watch list.
+
 ## 0.8.10
 
 - Keep a locally saved watch change successful if paired-device publication bookkeeping fails.
