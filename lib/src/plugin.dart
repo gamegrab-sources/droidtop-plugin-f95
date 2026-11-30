@@ -664,7 +664,7 @@ class F95Plugin {
       }
       final found = watchedThreads(answer.body);
       final hasNext = _hasNextWatchPage(answer.body);
-      if (found.isEmpty && (page > 1 || hasNext || _primaryWatchLink.hasMatch(answer.body))) {
+      if (found.isEmpty && (page > 1 || hasNext)) {
         throw HostError('FAILED', 'F95zone did not send the complete watch list. Try again later.');
       }
       if (found.keys.any(site.containsKey)) {
@@ -751,9 +751,11 @@ final _primaryWatchLink = RegExp(
 Map<int, String> watchedThreads(String html) {
   final out = <int, String>{};
   for (final m in _primaryWatchLink.allMatches(html)) {
-    final href = RegExp(r'''href\s*=\s*["']([^"']+)["']''').firstMatch(m.group(1)!)?.group(1) ?? '';
+    final href = RegExp(r'''\shref\s*=\s*(["'])(.*?)\1''', caseSensitive: false).firstMatch(m.group(1)!)?.group(2) ?? '';
     final id = F95Thread.parse(href.startsWith('/') ? 'f95zone.to$href' : href);
-    if (id == null) continue;
+    if (id == null) {
+      throw HostError('FAILED', 'F95zone sent a watch-list entry the plugin could not read. Try syncing again later.');
+    }
     out[id] = m.group(2)!.replaceAll(RegExp(r'<[^>]+>'), '').replaceAll('&amp;', '&').replaceAll(RegExp(r'\s+'), ' ').trim();
   }
   return out;
