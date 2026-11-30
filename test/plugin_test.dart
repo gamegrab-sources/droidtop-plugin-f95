@@ -106,8 +106,8 @@ void main() {
 
   test('the declared settings row runs the sync on ui.settings, and asks for a sign-in first', () async {
     final reply = await pluginOn(FakeHost()).job('ui.settings', 'syncWatched', {});
-    expect(reply['ok'], isTrue, reason: '$reply');
-    expect((reply['values'] as Map)['message'], 'Sign in to F95zone first');
+    expect(reply['ok'], isFalse, reason: '$reply');
+    expect(reply['error'], 'Sign in to F95zone first');
   });
 
   test('a search is cut the way F95Checker cuts it', () {

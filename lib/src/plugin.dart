@@ -109,6 +109,7 @@ class F95Plugin {
           try {
             await syncWatched();
           } on HostError catch (error) {
+            if (error.code == 'SIGN_IN_REQUIRED') rethrow;
             return _done('Signed in to F95zone. Watch-list sync stopped: ${error.message}');
           } on FormatException {
             return _done(syncFailed);
@@ -644,7 +645,7 @@ class F95Plugin {
   Future<String> _syncWatched() async {
     if (!await services.signedIn()) {
       await services.setSettingText('sync', sub: 'Sign in to sync your watch list');
-      return 'Sign in to F95zone first';
+      throw HostError('SIGN_IN_REQUIRED', 'Sign in to F95zone first');
     }
     final context = Context.fromJson(await services.readJson(_contextFile));
     final site = <int, String>{};
