@@ -219,13 +219,10 @@ class F95Plugin {
       final last = state.checks[id];
       final previous = last?.version;
       var check = last ?? ThreadCheck(id: id);
-      var useIndex = stamps != null;
-      if (stamps != null) {
-        final stamp = stamps[id];
-        if (stamp == null) {
-          answers.add({'id': '$id', 'gone': true});
-          continue;
-        }
+      // An omitted stamp can also mean the index could not answer for this ID.
+      final stamp = stamps?[id];
+      var useIndex = stamp != null;
+      if (stamp != null) {
         if (last == null || last.version == null || stamp > last.stamp) {
           ThreadDetail? detail;
           try {
