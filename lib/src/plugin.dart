@@ -336,10 +336,16 @@ class F95Plugin {
     }
     // Contract 3's item.page bundles only, which droidtop draws through its guards (Droidtop/tracker#602), with the
     // watch switch: is this thread on the person's watch list.
-    final context = Context.fromJson(await services.readJson(_contextFile));
-    return Reply.ok({
-      'items': [itemPageOf(detail, addresses: addresses, watched: context.watched[id]?.watched == true)],
-    });
+    bool? watched;
+    try {
+      final context = await _readWatchContext();
+      watched = context.watched[id]?.watched == true;
+    } on HostError {
+      // The game page still works when the plugin cannot establish its watch state.
+    }
+    final item = itemPageOf(detail, addresses: addresses, watched: watched);
+    if (watched == null) item['ttl'] = 60;
+    return Reply.ok({'items': [item]});
   }
 
   /// The session F95zone answered as a guest is over: cleared, so droidtop shows the account signed out.
