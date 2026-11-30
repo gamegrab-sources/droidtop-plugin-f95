@@ -205,14 +205,13 @@ class F95Plugin {
     }
     final f95 = client;
     // F95Checker's index first; when it cannot answer (down, a browser check, a web page instead of data), each thread
-    // is read from F95zone itself (Droidtop/tracker#837), and what the index said is kept for the log line.
-    String? indexProblem;
-    Map<int, int> stamps;
+    // is read from F95zone itself (Droidtop/tracker#837). A failure reading one
+    // changed thread only falls back for that thread.
+    Map<int, int>? stamps;
     try {
       stamps = await f95.fastCheck(ids);
-    } on HostError catch (e) {
-      indexProblem = e.message;
-      stamps = const {};
+    } on HostError {
+      stamps = null;
     }
     final answers = <Map<String, dynamic>>[];
     final news = <String>[];
@@ -220,7 +219,8 @@ class F95Plugin {
       final last = state.checks[id];
       final previous = last?.version;
       var check = last ?? ThreadCheck(id: id);
-      if (indexProblem == null) {
+      var useIndex = stamps != null;
+      if (stamps != null) {
         final stamp = stamps[id];
         if (stamp == null) {
           answers.add({'id': '$id', 'gone': true});
@@ -230,10 +230,10 @@ class F95Plugin {
           ThreadDetail? detail;
           try {
             detail = await f95.full(id, stamp: stamp);
-          } on HostError catch (e) {
-            indexProblem = e.message;
+          } on HostError {
+            useIndex = false;
           }
-          if (indexProblem == null) {
+          if (useIndex) {
             if (detail == null) {
               answers.add({'id': '$id', 'gone': true});
               continue;
@@ -245,7 +245,7 @@ class F95Plugin {
           }
         }
       }
-      if (indexProblem != null) {
+      if (!useIndex) {
         final page = await f95.fromPage(id);
         if (page == null) {
           answers.add({'id': '$id', 'gone': true});
