@@ -667,8 +667,8 @@ class F95Plugin {
       if (found.isEmpty && (page > 1 || hasNext || _primaryWatchLink.hasMatch(answer.body))) {
         throw HostError('FAILED', 'F95zone did not send the complete watch list. Try again later.');
       }
-      if (found.isNotEmpty() && found.keys.every(site.containsKey)) {
-        throw HostError('FAILED', 'F95zone repeated a watch-list page. Try syncing again later.');
+      if (found.keys.any(site.containsKey)) {
+        throw HostError('FAILED', 'F95zone showed the same thread on more than one watch-list page. Try syncing again later.');
       }
       site.addAll(found);
       if (!hasNext) break;
