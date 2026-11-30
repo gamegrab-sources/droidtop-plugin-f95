@@ -423,13 +423,16 @@ String? resolveMirror(String html, String selector, {String label = '', String s
   final nth = index >= 1 && index <= links.length ? links[index - 1] : null;
   final wanted = _key(label);
   if (wanted.isEmpty) return (nth ?? (links.length == 1 ? links.single : null))?.url;
-  if (nth != null && _key(nth.text) == wanted) return nth.url;
   final named = links.where((l) => _key(l.text) == wanted).toList();
-  if (named.isNotEmpty) {
-    final heading = section.trim().isEmpty ? -1 : post.toLowerCase().indexOf(section.trim().toLowerCase());
-    return (heading < 0 ? named.first : named.firstWhere((l) => l.at > heading, orElse: () => named.first)).url;
+  final heading = section.trim().isEmpty ? -1 : post.toLowerCase().indexOf(section.trim().toLowerCase());
+  if (nth != null && nth.at > heading && _key(nth.text) == wanted) return nth.url;
+  if (heading >= 0) {
+    for (final link in named) {
+      if (link.at > heading) return link.url;
+    }
+    return null;
   }
-  return (nth ?? (links.length == 1 ? links.single : null))?.url;
+  return named.length == 1 ? named.single.url : null;
 }
 
 /// The thread's first post in [html] (XenForo marks it `message-threadStarterPost`), up to the next post; the whole
