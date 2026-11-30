@@ -662,6 +662,9 @@ class F95Plugin {
         if (name != null) await services.setAccount(name);
       }
       final found = watchedThreads(answer.body);
+      if (found.isNotEmpty() && found.keys.every(site.containsKey)) {
+        throw HostError('FAILED', 'F95zone repeated a watch-list page. Try syncing again later.');
+      }
       site.addAll(found);
       if (!answer.body.contains('pageNav-jump--next')) break;
       if (page == 50 || found.isEmpty) {
