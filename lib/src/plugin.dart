@@ -337,13 +337,16 @@ class F95Plugin {
     // Contract 3's item.page bundles only, which droidtop draws through its guards (Droidtop/tracker#602), with the
     // watch switch: is this thread on the person's watch list.
     bool? watched;
+    var watchPending = false;
     try {
       final context = await _readWatchContext();
-      watched = context.watched[id]?.watched == true;
+      final entry = context.watched[id];
+      watched = entry?.watched == true;
+      watchPending = entry != null && entry.watchChangedAt > context.siteSyncedAt;
     } on HostError {
       // The game page still works when the plugin cannot establish its watch state.
     }
-    final item = itemPageOf(detail, addresses: addresses, watched: watched);
+    final item = itemPageOf(detail, addresses: addresses, watched: watched, watchPending: watchPending);
     if (watched == null) item['ttl'] = 60;
     return Reply.ok({'items': [item]});
   }
@@ -892,7 +895,12 @@ const Map<String, String> metadataStatus = {
 
 /// The thread as one item of droidtop's item page (droidtop docs/plugin-api.md 1.10, contract 3): its metadata,
 /// description, cover, mirrors and thread link as bundles, kept by droidtop for a day.
-Map<String, dynamic> itemPageOf(ThreadDetail d, {Map<int, String> addresses = const {}, bool? watched}) => {
+Map<String, dynamic> itemPageOf(
+  ThreadDetail d, {
+  Map<int, String> addresses = const {},
+  bool? watched,
+  bool watchPending = false,
+}) => {
       'source': 'f95zone',
       'id': '${d.id}',
       'ttl': 86400,
@@ -948,7 +956,7 @@ Map<String, dynamic> itemPageOf(ThreadDetail d, {Map<int, String> addresses = co
             'kind': 'toggle',
             'v': 1,
             'label': 'On my watch list',
-            'sub': 'Synced with your F95zone watch list',
+            'sub': watchPending ? 'Saved here, waiting to sync with F95zone' : 'Your F95zone watch list',
             'value': watched,
             'call': {
               'op': 'setWatched',
