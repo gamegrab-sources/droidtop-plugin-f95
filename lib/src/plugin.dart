@@ -743,9 +743,11 @@ final _primaryWatchLink = RegExp(
 /// list's primary thread links (`data-tp-primary="on"`).
 Map<int, String> watchedThreads(String html) {
   final out = <int, String>{};
+  final forum = Uri.https('f95zone.to', '/');
   for (final m in _primaryWatchLink.allMatches(html)) {
     final href = RegExp(r'''\shref\s*=\s*(["'])(.*?)\1''', caseSensitive: false).firstMatch(m.group(1)!)?.group(2) ?? '';
-    final id = F95Thread.parse(href.startsWith('/') ? 'f95zone.to$href' : href);
+    final link = Uri.tryParse(href.trim());
+    final id = link == null ? null : F95Thread.parse(forum.resolveUri(link).toString());
     if (id == null) {
       throw HostError('FAILED', 'F95zone sent a watch-list entry the plugin could not read. Try syncing again later.');
     }
