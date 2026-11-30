@@ -345,6 +345,7 @@ class F95Plugin {
   Future<void> _endSession() async {
     try {
       await services.signOut();
+      await services.setSettingText('sync', sub: 'Sign in to sync your watch list');
     } on HostError {
       // An older droidtop, or web.session turned off: the next page read says the same.
     }
@@ -641,7 +642,10 @@ class F95Plugin {
   }
 
   Future<String> _syncWatched() async {
-    if (!await services.signedIn()) return 'Sign in to F95zone first';
+    if (!await services.signedIn()) {
+      await services.setSettingText('sync', sub: 'Sign in to sync your watch list');
+      return 'Sign in to F95zone first';
+    }
     final context = Context.fromJson(await services.readJson(_contextFile));
     final site = <int, String>{};
     String? csrf;
