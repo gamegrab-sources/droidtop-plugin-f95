@@ -3,6 +3,10 @@
 Every working build of `main` is a release (`v<version>-<CI run>`); the
 declared version moves with every change to the plugin's sources.
 
+## 0.8.28
+
+- Report unreadable search and latest-update responses as errors so they can be retried.
+
 ## 0.8.27
 
 - Show how to retry watch-list sync when Droidtop cannot check F95Zone sign-in.

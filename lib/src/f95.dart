@@ -13,7 +13,8 @@ class ThreadSummary {
   final String? cover;
 
   static ThreadSummary? fromFeed(Map<String, dynamic> item) {
-    final id = (item['thread_id'] as num?)?.toInt();
+    final rawId = item['thread_id'];
+    final id = rawId is int ? rawId : int.tryParse(rawId?.toString() ?? '');
     if (id == null || id <= 0) return null;
     return ThreadSummary(
       id: id,
@@ -599,12 +600,23 @@ class F95Client {
     await _spaced();
     final answer = await services.http(uri.toString());
     if (answer.status != 200) throw HostError('FAILED', httpError('F95zone', answer.status));
-    final root = jsonDecode(answer.body);
-    if (root is! Map || root['status']?.toString() != 'ok') {
+    final invalidFeed = HostError('FAILED', 'F95Zone returned an unreadable games list. Try again later.');
+    final Object? root;
+    try {
+      root = jsonDecode(answer.body);
+    } on FormatException {
+      throw invalidFeed;
+    }
+    if (root is! Map) throw invalidFeed;
+    if (root['status']?.toString() != 'ok') {
       throw HostError('FAILED', query.containsKey('search') ? 'F95zone refused the search. Try again later.' : 'F95zone did not list its latest updates. Try again later.');
     }
-    final data = ((root['msg'] as Map?)?['data'] as List?) ?? const [];
-    return data.whereType<Map>().map((m) => ThreadSummary.fromFeed(m.cast<String, dynamic>())).whereType<ThreadSummary>().toList();
+    final message = root['msg'];
+    final data = message is Map ? message['data'] : null;
+    if (data is! List) throw invalidFeed;
+    final threads = data.whereType<Map<String, dynamic>>().map(ThreadSummary.fromFeed).whereType<ThreadSummary>().toList();
+    if (data.isNotEmpty && threads.isEmpty) throw invalidFeed;
+    return threads;
   }
 
   /// Last-changed stamps for [threads]; a refused batch is asked again one
