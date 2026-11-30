@@ -573,7 +573,13 @@ class F95Plugin {
           ? 'On your watch list here. Sign in to F95zone to send it there'
           : 'Off your watch list here. Sign in to F95zone to send it there';
     }
-    return await _syncWatched();
+    try {
+      return await _syncWatched();
+    } on HostError catch (error) {
+      return 'Watch-list change saved here. F95zone sync stopped: ${error.message}';
+    } on FormatException {
+      return 'Watch-list change saved here. F95zone sent an unreadable response. Try syncing again.';
+    }
   }
 
   /// Keep local changes before publishing them to paired devices. Only record the new copy keys after publication.
