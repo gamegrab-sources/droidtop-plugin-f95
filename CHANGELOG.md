@@ -3,6 +3,10 @@
 Every working build of `main` is a release (`v<version>-<CI run>`); the
 declared version moves with every change to the plugin's sources.
 
+## 0.8.23
+
+- Keep watch-list settings available when Droidtop cannot check sign-in.
+
 ## 0.8.22
 
 - Keep the watch-list settings visible when saved watches cannot be read.

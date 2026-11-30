@@ -556,7 +556,12 @@ class F95Plugin {
   /// `ui.facets` `get`: the plugin's settings page (droidtop docs/plugin-api.md 1.10); no other target is declared.
   Future<Map<String, dynamic>> _facets(String target) async {
     if (target != settingsTarget) return {'facets': <Map<String, dynamic>>[]};
-    final signedIn = await services.signedIn();
+    bool? signedIn;
+    try {
+      signedIn = await services.signedIn();
+    } on HostError {
+      // An unavailable session status is not proof the person signed out.
+    }
     Context? context;
     try {
       context = await _readWatchContext();
@@ -1106,20 +1111,22 @@ const String settingsTarget = 'settings.page';
 /// plugin's page (droidtop docs/SPEC.md 12a, "A plugin's site account"), so no facet signs in, names the account or
 /// signs out.
 Map<String, dynamic> settingsFacets({
-  required bool signedIn,
+  required bool? signedIn,
   required int? watched,
   required int syncedAt,
   int pending = 0,
 }) => {
       'facets': [
-        if (signedIn)
+        if (signedIn != false)
           {
             'id': 'sync',
             'kind': 'action',
             'v': 1,
             'targets': [settingsTarget],
             'label': 'Sync the watch list now',
-            'sub': watched == null
+            'sub': signedIn == null
+                ? 'Could not check sign-in. Sync to try again.'
+                : watched == null
                 ? 'Could not read the saved watch list.'
                 : pending > 0
                 ? '$watched watched threads, $pending waiting to sync'
