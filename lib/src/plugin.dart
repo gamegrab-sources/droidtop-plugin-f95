@@ -739,7 +739,11 @@ String? csrfToken(String html) => RegExp(r'''data-csrf\s*=\s*["']([^"']+)["']'''
 /// list's primary thread links (`data-tp-primary="on"`).
 Map<int, String> watchedThreads(String html) {
   final out = <int, String>{};
-  final link = RegExp(r'<a\s([^>]*data-tp-primary\s*=\s*"on"[^>]*)>(.*?)</a>', caseSensitive: false, dotAll: true);
+  final link = RegExp(
+    r'''<a(?=\s)([^>]*\sdata-tp-primary\s*=\s*(?:"on"|'on')[^>]*)>(.*?)</a>''',
+    caseSensitive: false,
+    dotAll: true,
+  );
   for (final m in link.allMatches(html)) {
     final href = RegExp(r'''href\s*=\s*["']([^"']+)["']''').firstMatch(m.group(1)!)?.group(1) ?? '';
     final id = F95Thread.parse(href.startsWith('/') ? 'f95zone.to$href' : href);
