@@ -660,12 +660,12 @@ class F95Plugin {
           site.remove(change.key);
         }
       }
+      context.mergeSite(site, _now());
+      await _saveAndPublishContext(context);
     } on HostError catch (error) {
       if (sent == 0) rethrow;
       throw HostError(error.code, 'F95zone confirmed $sent watch-list changes before sync stopped. ${error.message}');
     }
-    context.mergeSite(site, _now());
-    await _saveAndPublishContext(context);
     await services.setSettingText('sync', sub: '${context.active.length} watched threads');
     return 'Watch list: ${context.active.length} threads${sent > 0 ? ', $sent changes sent to F95zone' : ''}';
   }
