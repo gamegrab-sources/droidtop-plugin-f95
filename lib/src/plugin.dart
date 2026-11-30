@@ -245,7 +245,7 @@ class F95Plugin {
       }
       answers.add({'id': '$id', 'version': version, 'url': threadUrl(id)});
     }
-    await services.writeJson(_stateFile, state.toJson());
+    await services.writeJson(_stateFile, state.toJson(), atomic: true);
     if (news.isNotEmpty) {
       await services.notify(
         news.length == 1 ? 'New version on F95zone' : '${news.length} new versions on F95zone',
