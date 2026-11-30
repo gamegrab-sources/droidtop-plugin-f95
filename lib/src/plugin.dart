@@ -399,7 +399,7 @@ class F95Plugin {
   Future<Map<String, dynamic>> _download(Map<String, dynamic> args) async {
     final id = _threadId(args['id']);
     if (id == null) return {'ok': false, 'error': 'Missing thread'};
-    return _acquireMirror(id, '${args['link'] ?? ''}');
+    return _acquireMirror(id, args['link']);
   }
 
   /// The person's Download: the thread page (signed in, links are for
@@ -409,11 +409,13 @@ class F95Plugin {
   Future<Map<String, dynamic>> _acquire(Map<String, dynamic> args) async {
     final id = _threadId(_field(args['ref'], 'id'));
     if (id == null) return {'ok': false, 'error': 'Missing thread'};
-    final values = (args['values'] as Map?)?.cast<String, dynamic>() ?? const {};
-    return _acquireMirror(id, '${values['mirror'] ?? ''}');
+    return _acquireMirror(id, _field(args['values'], 'mirror'));
   }
 
-  Future<Map<String, dynamic>> _acquireMirror(int id, String choice, {bool refreshExpired = true}) async {
+  Future<Map<String, dynamic>> _acquireMirror(int id, Object? choice, {bool refreshExpired = true}) async {
+    if (choice is! String || choice.trim().isEmpty) {
+      return {'ok': false, 'error': 'Choose a download mirror on the F95Zone thread page.'};
+    }
     final signedIn = await _signInStatus();
     if (signedIn == null) {
       return {
