@@ -381,11 +381,11 @@ class F95Plugin {
     }
     final mirror = detail.mirrors[index];
     final page = await services.http(detail.url, session: true);
-    if (checkPage(page.body)) {
-      return {'ok': false, 'error': 'F95zone showed a browser check. Open the thread in the browser to continue.'};
-    }
     if (page.status == 429) {
       return {'ok': false, 'error': 'F95zone asked to slow down. Try again later.'};
+    }
+    if (checkPage(page.body)) {
+      return {'ok': false, 'error': 'F95zone showed a browser check. Open the thread in Droidtop’s browser, complete the check, then retry the download.'};
     }
     if (_signedOutPage(page)) {
       await _endSession();
@@ -401,8 +401,12 @@ class F95Plugin {
     final opened = await services.openInSession(link);
     final download = opened.download;
     if (download == null) {
-      final reason = opened.expired ? 'That link expired.' : 'No download started.';
-      return {'ok': false, 'error': '$reason Open the thread and choose a download link.'};
+      return {
+        'ok': false,
+        'error': opened.expired
+            ? 'That link expired. Reopen the thread and choose a current mirror.'
+            : 'The browser returned without a file. Open the mirror again and start the download before closing it.',
+      };
     }
     return _done('Downloading ${detail.name} from ${mirror.label}', {
       'download': jsonEncode(download),
