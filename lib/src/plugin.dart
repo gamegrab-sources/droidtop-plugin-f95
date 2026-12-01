@@ -263,7 +263,7 @@ class F95Plugin {
       state.checks[id] = check;
       final version = check.version;
       if (version != null && previous != null && version != previous && check.notified != version) {
-        news.add('${check.title ?? 'Thread $id'}: $version');
+        news.add('${check.title ?? 'F95zone thread $id (name not given)'}: $version');
         check.notified = version;
       }
       answers.add({'id': '$id', 'version': version, 'url': threadUrl(id)});
@@ -525,22 +525,23 @@ class F95Plugin {
       if (key.isNotEmpty) queries.putIfAbsent(key, () => query);
     }
     final found = <int, String>{};
-    var complete = true;
+    FormatException? searchFailure;
     for (final entry in queries.entries) {
       try {
         for (final t in await _scrapeSearch(entry.key, entry.value)) {
           if (nameKey(t.key) == entry.key) found.putIfAbsent(t.value, () => t.key);
         }
-      } on FormatException {
-        // A manual picker can still offer known matches. An automatic match
-        // needs both searches before it can decide the result is unique.
-        if (!choosing || found.isEmpty) rethrow;
-        complete = false;
+      } on FormatException catch (error) {
+        // The other query can still produce candidates for a manual picker.
+        // An automatic match needs every query before it can decide uniqueness.
+        if (!choosing) rethrow;
+        searchFailure ??= error;
       }
     }
+    if (found.isEmpty && searchFailure != null) throw searchFailure;
     return Reply.ok({
       'candidates': [
-        for (final t in found.entries) {'ids': {'thread': '${t.key}'}, 'confidence': complete && found.length == 1 ? 0.95 : 0.6, 'title': t.value},
+        for (final t in found.entries) {'ids': {'thread': '${t.key}'}, 'confidence': searchFailure == null && found.length == 1 ? 0.95 : 0.6, 'title': t.value},
       ],
     });
   }
