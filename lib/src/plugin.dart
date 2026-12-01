@@ -432,6 +432,9 @@ class F95Plugin {
     if (choice is! String || choice.trim().isEmpty) {
       return {'ok': false, 'error': 'Choose a download mirror on the F95Zone thread page.'};
     }
+    if (_mirrorIndex(choice) == null) {
+      return {'ok': false, 'error': 'That download choice is no longer available. Reopen the thread page and choose a current mirror.'};
+    }
     final signedIn = await _signInStatus();
     if (signedIn == null) {
       return {
@@ -981,11 +984,18 @@ String mirrorLink(int index, Mirror mirror) =>
 // Droidtop drops record link tokens longer than this in its download contract.
 const _maxMirrorLinkLength = 2048;
 
+int? _mirrorIndex(String link) {
+  if (link.length > _maxMirrorLinkLength) return null;
+  final colon = link.indexOf(':');
+  if (colon <= 0 || colon == link.length - 1) return null;
+  final index = int.tryParse(link.substring(0, colon));
+  return index != null && index >= 0 ? index : null;
+}
+
 /// The mirror a record page's [link] names, if the thread still lists it at that place under that label.
 int? mirrorFor(ThreadDetail detail, String link) {
-  final colon = link.indexOf(':');
-  final index = colon > 0 ? int.tryParse(link.substring(0, colon)) : null;
-  if (index == null || index < 0) return null;
+  final index = _mirrorIndex(link);
+  if (index == null) return null;
   // The thread may have inserted or reordered mirrors since the picker opened.
   // Use the original slot only to compare the token. Reject ambiguous matches
   // even when one of the duplicates still occupies the original slot.
@@ -1000,8 +1010,8 @@ int? mirrorFor(ThreadDetail detail, String link) {
   // Older cached pages used just the slot and label. Keep that choice only if the label still
   // identifies one mirror on the whole thread and it has not moved.
   if (index >= detail.mirrors.length) return null;
-  final legacyLabel = link.substring(colon + 1);
-  if (legacyLabel.isEmpty || detail.mirrors[index].label != legacyLabel) return null;
+  final legacyLabel = link.substring(link.indexOf(':') + 1);
+  if (detail.mirrors[index].label != legacyLabel) return null;
   return detail.mirrors.where((mirror) => mirror.label == legacyLabel).length == 1 ? index : null;
 }
 

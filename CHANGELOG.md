@@ -3,6 +3,10 @@
 Every working build of `main` is a release (`v<version>-<CI run>`); the
 declared version moves with every change to the plugin's sources.
 
+## 0.8.44
+
+- Reject malformed or oversized download choices before contacting F95Zone.
+
 ## 0.8.43
 
 - Parse the starter post once when loading a thread’s download mirrors.
