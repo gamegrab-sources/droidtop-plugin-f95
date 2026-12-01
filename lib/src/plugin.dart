@@ -452,7 +452,7 @@ class F95Plugin {
       };
     }
     if (!signedIn) {
-      return {'ok': false, 'error': signInForLinks};
+      throw HostError('SIGN_IN_REQUIRED', signInForLinks);
     }
     final detail = await client.full(id);
     if (detail == null) return {'ok': false, 'error': 'That thread is private, moved or deleted'};
@@ -463,14 +463,15 @@ class F95Plugin {
     final mirror = detail.mirrors[index];
     final page = await services.http(detail.url, session: true);
     if (page.status == 429) {
-      return {'ok': false, 'error': 'F95zone asked to slow down. Try again later.'};
+      throw HostError('RATE_LIMITED', 'F95zone asked to slow down. Try again later.');
     }
     if (checkPage(page.body)) {
-      return {'ok': false, 'error': 'F95zone showed a browser check. Open the thread in Droidtop’s browser, complete the check, then retry the download.'};
+      throw HostError('BROWSER_CHECK_REQUIRED',
+          'F95zone showed a browser check. Open the thread in Droidtop’s browser, complete the check, then retry the download.');
     }
     if (_signedOutPage(page)) {
       await _endSession();
-      return {'ok': false, 'error': signInForLinks};
+      throw HostError('SIGN_IN_REQUIRED', signInForLinks);
     }
     if (page.status != 200) {
       return {'ok': false, 'error': httpError('F95zone', page.status)};
