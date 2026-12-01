@@ -765,6 +765,8 @@ class F95Plugin {
     } on HostError catch (error) {
       if (error.code == 'SIGN_IN_STATUS_UNAVAILABLE') {
         await _setWatchSyncStatus('Could not check sign-in. Sync to try again.');
+      } else if (error.code == 'PERMISSION_DENIED') {
+        await _setWatchSyncStatus('Allow sign-in access in F95zone Permissions to sync your watch list.');
       } else if (error.code != 'SIGN_IN_REQUIRED') {
         await _setWatchSyncStatus('Watch-list sync stopped. Try syncing again.');
       }
@@ -776,8 +778,13 @@ class F95Plugin {
   }
 
   Future<String> _syncWatchedOnce() async {
-    final signedIn = await _signInStatus();
-    if (signedIn == null) {
+    final bool signedIn;
+    try {
+      signedIn = await services.signedIn();
+    } on HostError catch (error) {
+      if (error.code == 'PERMISSION_DENIED') {
+        throw HostError('PERMISSION_DENIED', 'Allow sign-in access in F95zone Permissions to sync your watch list.');
+      }
       throw HostError('SIGN_IN_STATUS_UNAVAILABLE', 'Droidtop couldn’t check your F95Zone sign-in. Check the account in F95Zone settings, then sync again.');
     }
     if (!signedIn) {

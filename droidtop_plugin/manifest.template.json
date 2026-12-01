@@ -24,7 +24,7 @@
       "id": "watched",
       "kind": "info",
       "label": "Watch list",
-      "sub": "Syncs with F95zone once you sign in on droidtop's F95zone account row, on this plugin's page.",
+      "sub": "To sync, allow sign-in access in F95zone Permissions and sign in from the account row.",
       "when": "not web.session.signed_in"
     }
   ],
