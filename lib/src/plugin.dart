@@ -574,6 +574,8 @@ class F95Plugin {
       kept = await services.readJson(name);
     } on HostError {
       return null;
+    } on FormatException {
+      return null;
     }
     if (kept is! Map<String, dynamic>) return null;
     final timestamp = kept['at'];
@@ -596,7 +598,9 @@ class F95Plugin {
     final name = 'cache/search-$key.json';
     final kept = await _fresh(name);
     final threads = kept?['threads'];
-    if (threads is List && threads.every((row) => row is Map && row['id'] is int && row['title'] is String)) {
+    if (threads is List && threads.every((row) =>
+        row is Map && row['id'] is int && (row['id'] as int) > 0 &&
+        row['title'] is String && (row['title'] as String).trim().isNotEmpty)) {
       return [for (final t in threads.cast<Map>()) MapEntry(t['title'] as String, t['id'] as int)];
     }
     final found = [for (final t in await client.search(query, rows: 15)) MapEntry(t.title, t.id)];
@@ -612,8 +616,9 @@ class F95Plugin {
     if (root is Map) return ThreadDetail.parse(id, root.cast<String, dynamic>());
     final fresh = await client.fullJson(id);
     if (fresh == null) return null;
+    final detail = ThreadDetail.parse(id, fresh);
     await _keep(name, {'index': fresh});
-    return ThreadDetail.parse(id, fresh);
+    return detail;
   }
 
   // ----------------------------------------------------------- settings (C)
