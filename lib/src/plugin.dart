@@ -767,6 +767,8 @@ class F95Plugin {
         await _setWatchSyncStatus('Could not check sign-in. Sync to try again.');
       } else if (error.code == 'PERMISSION_DENIED') {
         await _setWatchSyncStatus('Allow sign-in access in F95zone Permissions to sync your watch list.');
+      } else if (error.code == 'BROWSER_CHECK_REQUIRED') {
+        await _setWatchSyncStatus(error.message);
       } else if (error.code != 'SIGN_IN_REQUIRED') {
         await _setWatchSyncStatus('Watch-list sync stopped. Try syncing again.');
       }
@@ -879,7 +881,10 @@ class F95Plugin {
 
   // An incomplete snapshot must never turn missing pages into remote removals.
   Future<void> _requireWatchPage(HttpAnswer answer) async {
-    if (checkPage(answer.body)) throw HostError('BROWSER_CHECK_REQUIRED', 'F95zone showed a browser check.');
+    if (checkPage(answer.body)) {
+      throw HostError('BROWSER_CHECK_REQUIRED',
+          'F95zone needs a browser check. Open F95zone in Droidtop’s browser, complete the check yourself, then sync again.');
+    }
     if (_signedOutPage(answer)) {
       await _endSession();
       throw HostError('SIGN_IN_REQUIRED', 'Sign in to F95zone again before syncing the watch list.');
