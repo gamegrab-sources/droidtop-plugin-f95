@@ -3,6 +3,10 @@
 Every working build of `main` is a release (`v<version>-<CI run>`); the
 declared version moves with every change to the plugin's sources.
 
+## 0.8.41
+
+- Leave ambiguous download mirrors unresolved when the original link position no longer matches.
+
 ## 0.8.40
 
 - Recognize OS X in mixed platform headings and classify Windows architecture labels and underscore-separated headings.

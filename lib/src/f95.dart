@@ -407,8 +407,7 @@ String folderTitle(String folder) {
 /// thread that changed since (a new build, a mirror dropped) moves or loses the Nth link, which is how a thread that
 /// shows a PIXELDRAIN link was reported as having none (Droidtop/tracker#862). So the link is looked for in the first
 /// post only, and the mirror's own [label] (the link's text) and [section] (its heading) settle it when N does not:
-/// the Nth link is taken when its text is the label, otherwise a link with the prefix and the label's text (under the
-/// section's heading first), otherwise the Nth link as before, otherwise the only link with the prefix.
+/// use the indexed link when it matches the filters, or a unique remaining candidate.
 String? resolveMirror(String html, String selector, {
   String label = '',
   String section = '',
@@ -453,9 +452,6 @@ String? resolveMirror(String html, String selector, {
   }
   final candidates = links.where((l) => l.at > heading && l.at < end && (wanted.isEmpty || _key(l.text) == wanted)).toList();
   if (nth != null && candidates.contains(nth)) return nth.url;
-  if (heading >= 0 && wanted.isNotEmpty) {
-    return candidates.firstOrNull?.url;
-  }
   return candidates.length == 1 ? candidates.single.url : null;
 }
 
