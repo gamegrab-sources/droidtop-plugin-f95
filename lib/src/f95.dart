@@ -418,14 +418,15 @@ String? resolveMirror(String html, String selector, {
   final match = RegExp(r"""^//a\[starts-with\(@href,\s*['"]([^'"]+)['"]\)\](?:\[(\d+)\])?$""").firstMatch(given);
   if (match == null) return null;
   final prefix = match.group(1)!;
-  final index = int.tryParse(match.group(2) ?? '1') ?? 1;
+  final index = int.tryParse(match.group(2) ?? '1');
+  if (index == null || index < 1) return null;
   final post = starterPost(html);
   final links = [
     for (final a in _anchors.allMatches(post))
       if (_unescape(a.group(1)!) case final url when url.startsWith(prefix)) (url: url, text: _text(a.group(2)!), at: a.start),
   ];
   if (links.isEmpty) return null;
-  final nth = index >= 1 && index <= links.length ? links[index - 1] : null;
+  final nth = index <= links.length ? links[index - 1] : null;
   final wanted = _key(label);
   final textRuns = [
     for (final token in RegExp(r'<[^>]*>|[^<]+').allMatches(post))
