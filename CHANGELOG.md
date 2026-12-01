@@ -3,6 +3,10 @@
 Every working build of `main` is a release (`v<version>-<CI run>`); the
 declared version moves with every change to the plugin's sources.
 
+## 0.8.47
+
+- Align the plugin manifest and package versions for the Unstable build.
+
 ## 0.8.46
 
 - Keep results from readable threads when another F95Zone thread fails to load during a batch update check.
