@@ -480,7 +480,8 @@ class F95Plugin {
             : 'The browser returned without a file. Open the mirror again and start the download before closing it.',
       };
     }
-    return _done('Downloading ${detail.name} from ${mirror.label}', {
+    final title = detail.name ?? 'F95zone thread $id';
+    return _done('Downloading $title from ${mirror.label}', {
       'download': jsonEncode(download),
       // droidtop pins the placed game to this engine's player (plugin-api 1.6, engine hint).
       'engine': ?detail.engineId,
@@ -508,7 +509,7 @@ class F95Plugin {
           {
             'ids': {'thread': '$linked'},
             'confidence': 1.0,
-            if (detail != null && detail.name != 'Thread $linked') 'title': detail.name,
+            if (detail?.name case final String name) 'title': name,
           },
         ],
       });
@@ -543,7 +544,7 @@ class F95Plugin {
     return Reply.ok({
       // The thread this game is, so droidtop links the game to it: the next scrape and the update checks find it.
       'sourceLinks': {sourceKey: '$id'},
-      if (detail.name != 'Thread $id') 'title': detail.name,
+      if (detail.name case final String name) 'title': name,
       // The thread's banner, the picture people know a game by: droidtop fetches it itself as the cover.
       if (detail.image != null) 'cover': detail.image,
       if (detail.description != null) 'description': detail.description,

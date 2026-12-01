@@ -56,7 +56,7 @@ class ThreadDetail {
   });
 
   final int id;
-  final String name;
+  final String? name;
   final String? version;
   final String? developer;
   final String? engine;
@@ -92,7 +92,7 @@ class ThreadDetail {
     final type = int.tryParse(root['type']?.toString() ?? '');
     return ThreadDetail(
       id: id,
-      name: _blankToNull(root['name']?.toString()) ?? 'Thread $id',
+      name: _blankToNull(root['name']?.toString()),
       version: versionOrNull(root['version']?.toString()),
       developer: _blankToNull(root['developer']?.toString()),
       engine: type == null ? null : engines[type],
