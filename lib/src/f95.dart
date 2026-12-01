@@ -461,7 +461,7 @@ class MirrorResolver {
     if (heading >= 0) {
       for (final other in otherSections) {
         final name = other.trim().toLowerCase();
-        if (name.isEmpty() || name == sectionText) continue;
+        if (name.isEmpty || name == sectionText) continue;
         final next = headingAt(name, after: heading);
         if (next >= 0 && next < end) end = next;
       }
