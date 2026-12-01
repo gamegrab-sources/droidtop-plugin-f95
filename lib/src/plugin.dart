@@ -47,19 +47,39 @@ class F95Plugin {
   final Services services;
   final F95Client? _client;
   final int Function() _now;
+  Future<void> _updateCheckQueue = Future<void>.value();
+  Future<void> _watchListQueue = Future<void>.value();
+  Future<String>? _queuedSync;
+
+  // Each watch-list operation reads and writes the same local context.
+  Future<T> _withWatchList<T>(Future<T> Function() operation) {
+    final result = _watchListQueue.then((_) => operation());
+    _watchListQueue = result.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    return result;
+  }
 
   F95Client get client => _client ?? F95Client(services);
 
   Future<Map<String, dynamic>> handle(Map<String, dynamic> envelope) async {
-    final point = envelope['point'] as String?;
-    final op = envelope['op'] as String?;
-    final args = (envelope['args'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final point = envelope['point'];
+    final op = envelope['op'];
+    final rawArgs = envelope['args'];
+    final surface = envelope['surface'];
+    if (point is! String || op is! String ||
+        (rawArgs != null && (rawArgs is! Map || rawArgs.keys.any((key) => key is! String))) ||
+        (surface != null && surface is! Map)) {
+      return Reply.error('INVALID_ARGS', 'Invalid F95Zone action request.');
+    }
+    final args = (rawArgs as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{};
     try {
       switch ('$point $op') {
         case 'library.updates resolve':
           return _resolve(args);
         case 'library.updates check':
-          return await _check(args);
+          // A check reads and writes the same history as every other check.
+          final check = _updateCheckQueue.then((_) => _check(args));
+          _updateCheckQueue = check.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+          return await check;
         case 'library.updates match':
           return await _match(args);
         case 'library.updates record':
@@ -73,7 +93,7 @@ class F95Plugin {
         case 'library.sources detail':
           return await _detail(args);
         case 'library.metadata match':
-          return await _metadataMatch(args);
+          return await _metadataMatch(args, choosing: (surface as Map?)?['place'] == 'pick');
         case 'library.metadata fetch':
           return await _metadataFetch(args);
         case 'ui.facets get':
@@ -95,8 +115,17 @@ class F95Plugin {
         case 'library.sources signIn':
           // A game page's Sign in: the job asks for the sign-in it needs, in droidtop's same web view and session.
           final ok = await services.signIn(loginUrl, doneCookie: signedInCookie);
-          if (ok) await syncWatched();
-          return _done(ok ? 'Signed in to F95zone' : 'Not signed in');
+          if (!ok) return _done('F95Zone sign-in did not finish. Select Sign in to try again.');
+          const syncFailed = 'Signed in to F95zone. The watch list could not sync. Try syncing it from F95zone settings.';
+          try {
+            final summary = await syncWatched();
+            return _done('Signed in to F95Zone. $summary');
+          } on HostError catch (error) {
+            if (error.code == 'SIGN_IN_REQUIRED') rethrow;
+            return _done('Signed in to F95zone. Watch-list sync stopped: ${error.message}');
+          } on FormatException {
+            return _done(syncFailed);
+          }
         // The settings page's "Sync the watch list now" (the manifest's declared settings); ui.facets is the older page's.
         case 'ui.settings syncWatched':
         case 'ui.facets syncWatched':
@@ -131,12 +160,20 @@ class F95Plugin {
       try {
         await syncWatched();
       } on HostError {
-        // The name and the list are read again at the next sync; the sign-in itself is kept.
+        // Sync updates the settings row before it reports the failure.
       } on FormatException {
         // As above.
       }
     }
     return {'ok': true};
+  }
+
+  Future<void> _setWatchSyncStatus(String status) async {
+    try {
+      await services.setSettingText('sync', sub: status);
+    } on HostError {
+      // Settings feedback is best effort and does not change the sync outcome.
+    }
   }
 
   Map<String, dynamic> _done(String message, [Map<String, String> more = const {}]) =>
@@ -157,43 +194,55 @@ class F95Plugin {
   /// all, a full check only of the ones whose stamp moved (F95Checker's own
   /// way), and one notification for new versions found.
   Future<Map<String, dynamic>> _check(Map<String, dynamic> args) async {
-    final ids = ((args['ids'] as List?) ?? const []).map((e) => int.tryParse('$e')).whereType<int>().toSet().toList();
-    final state = PluginState.fromJson(await services.readJson(_stateFile));
+    final requested = args['ids'];
+    if (requested != null && requested is! List) return Reply.error('INVALID_ARGS', 'Expected a list of thread IDs');
+    final ids = <int>{
+      for (final value in (requested as List? ?? const []))
+        if (_threadId(value) case final int id) id,
+    }.toList();
+    if (ids.isEmpty) return Reply.ok({'answers': <Object>[]});
+    final PluginState state;
+    try {
+      final saved = await services.readJson(_stateFile, preserveOnError: true);
+      state = PluginState.fromJson(saved);
+    } on HostError {
+      throw HostError('FAILED', 'Could not read saved F95Zone update history. Try again later.');
+    } on FormatException {
+      throw HostError('FAILED', 'Saved F95Zone update history is incomplete. The file was kept.');
+    }
     final f95 = client;
     // F95Checker's index first; when it cannot answer (down, a browser check, a web page instead of data), each thread
-    // is read from F95zone itself (Droidtop/tracker#837), and what the index said is kept for the log line.
-    String? indexProblem;
-    Map<int, int> stamps;
+    // is read from F95zone itself (Droidtop/tracker#837). A failure reading one
+    // changed thread only falls back for that thread.
+    Map<int, int>? stamps;
     try {
       stamps = await f95.fastCheck(ids);
-    } on HostError catch (e) {
-      indexProblem = e.message;
-      stamps = const {};
+    } on HostError catch (error) {
+      if (error.code == 'RATE_LIMITED') rethrow;
+      stamps = null;
     }
     final answers = <Map<String, dynamic>>[];
     final news = <String>[];
+    HostError? threadFailure;
     for (final id in ids) {
       final last = state.checks[id];
       final previous = last?.version;
       var check = last ?? ThreadCheck(id: id);
-      if (indexProblem == null) {
-        final stamp = stamps[id];
-        if (stamp == null) {
-          answers.add({'id': '$id', 'gone': true});
-          continue;
-        }
+      // An omitted stamp can also mean the index could not answer for this ID.
+      final stamp = stamps?[id];
+      var useIndex = stamp != null;
+      if (stamp != null) {
         if (last == null || last.version == null || stamp > last.stamp) {
           ThreadDetail? detail;
           try {
             detail = await f95.full(id, stamp: stamp);
-          } on HostError catch (e) {
-            indexProblem = e.message;
+          } on HostError catch (error) {
+            if (error.code == 'RATE_LIMITED') rethrow;
+            detail = null;
           }
-          if (indexProblem == null) {
-            if (detail == null) {
-              answers.add({'id': '$id', 'gone': true});
-              continue;
-            }
+          if (detail == null) {
+            useIndex = false;
+          } else {
             check
               ..stamp = stamp
               ..version = detail.version
@@ -201,25 +250,34 @@ class F95Plugin {
           }
         }
       }
-      if (indexProblem != null) {
-        final page = await f95.fromPage(id);
+      if (!useIndex) {
+        final ({String name, String? version})? page;
+        try {
+          page = await f95.fromPage(id);
+        } on HostError catch (error) {
+          if (error.code != 'FAILED') rethrow;
+          threadFailure ??= error;
+          continue;
+        }
         if (page == null) {
           answers.add({'id': '$id', 'gone': true});
           continue;
         }
         check
-          ..version = page.version
+          // A thread title can omit its version even when the index knew it.
+          ..version = page.version ?? check.version
           ..title = page.name;
       }
       state.checks[id] = check;
       final version = check.version;
       if (version != null && previous != null && version != previous && check.notified != version) {
-        news.add('${check.title ?? 'Thread $id'}: $version');
+        news.add('${check.title ?? 'F95zone thread $id (name not given)'}: $version');
         check.notified = version;
       }
       answers.add({'id': '$id', 'version': version, 'url': threadUrl(id)});
     }
-    await services.writeJson(_stateFile, state.toJson());
+    if (answers.isEmpty && threadFailure != null) throw threadFailure;
+    await services.writeJson(_stateFile, state.toJson(), atomic: true);
     if (news.isNotEmpty) {
       await services.notify(
         news.length == 1 ? 'New version on F95zone' : '${news.length} new versions on F95zone',
@@ -283,32 +341,43 @@ class F95Plugin {
   }
 
   Future<Map<String, dynamic>> _detail(Map<String, dynamic> args) async {
-    final id = int.tryParse('${(args['ref'] as Map?)?['id'] ?? ''}');
+    final id = _threadId(_field(args['ref'], 'id'));
     if (id == null) return Reply.error('INVALID_ARGS', 'Missing thread');
     final detail = await client.full(id);
     if (detail == null) return Reply.error('NOT_FOUND', 'That thread is private, moved or deleted');
-    return Reply.ok(detailView(detail, signedIn: await services.signedIn()));
+    return Reply.ok(detailView(detail, signedIn: await _signInStatus()));
   }
 
   /// `library.updates` `record`: the thread as droidtop's record page shows it (droidtop docs/plugin-api.md 3 A6;
   /// F95Checker's Overview, Changelog, Downloads and Info, as f95seeker draws them). Each download's `link` is the
   /// mirror's place and label, which `download` checks against the thread as it is then.
   Future<Map<String, dynamic>> _record(Map<String, dynamic> args) async {
-    final id = int.tryParse('${args['id'] ?? ''}');
+    final id = _threadId(args['id']);
     if (id == null) return Reply.error('INVALID_ARGS', 'Missing thread');
     final detail = await client.full(id);
     if (detail == null) return Reply.error('NOT_FOUND', 'That thread is private, moved or deleted');
     // Each mirror's address, read once from the thread page now (links are for members), so droidtop keeps it with the
     // record and opens it itself in its web view; nothing is fetched again to download (droidtop Droidtop/tracker#599).
     Map<int, String> addresses = const {};
-    if (detail.mirrors.isNotEmpty && await services.signedIn()) {
+    final signIn = detail.mirrors.isEmpty ? false : await _signInStatus();
+    String? downloadStatus;
+    if (detail.mirrors.isNotEmpty && signIn != true) {
+      downloadStatus = signIn == false
+          ? signInForLinks
+          : 'Could not check the account. Open F95zone settings and check your sign-in.';
+    }
+    if (signIn == true) {
       try {
         final page = await services.http(detail.url, session: true);
-        if (guestPage(page.body)) {
+        final browserCheck = checkPage(page.body);
+        if (!browserCheck && _signedOutPage(page)) {
           // F95zone no longer honours the session droidtop keeps: say so by clearing it, so droidtop shows the account
           // signed out and offers its sign-in, instead of links that cannot be had (droidtop Droidtop/tracker#599).
           await _endSession();
-        } else {
+          downloadStatus = signInForLinks;
+        } else if (browserCheck) {
+          downloadStatus = 'Open the thread in Droidtop’s browser and complete the browser check before downloading.';
+        } else if (page.status == 200 && !browserCheck) {
           addresses = mirrorAddresses(detail, page.body);
         }
       } on HostError {
@@ -317,16 +386,34 @@ class F95Plugin {
     }
     // Contract 3's item.page bundles only, which droidtop draws through its guards (Droidtop/tracker#602), with the
     // watch switch: is this thread on the person's watch list.
-    final context = Context.fromJson(await services.readJson(_contextFile));
-    return Reply.ok({
-      'items': [itemPageOf(detail, addresses: addresses, watched: context.watched[id]?.watched == true)],
-    });
+    bool? watched;
+    var watchPending = false;
+    try {
+      final context = await _readWatchContext();
+      final entry = context.watched[id];
+      watched = entry?.watched == true;
+      watchPending = entry != null && context.needsWatchSync(entry);
+    } on HostError {
+      // The game page still works when the plugin cannot establish its watch state.
+    }
+    final item = itemPageOf(
+      detail,
+      addresses: addresses,
+      downloadStatus: downloadStatus,
+      watched: watched,
+      watchPending: watchPending,
+      watchUnavailable: watched == null,
+    );
+    final mirrorLookupIncomplete = addresses.length < detail.mirrors.length;
+    if (watched == null || watchPending || mirrorLookupIncomplete) item['ttl'] = 60;
+    return Reply.ok({'items': [item]});
   }
 
   /// The session F95zone answered as a guest is over: cleared, so droidtop shows the account signed out.
   Future<void> _endSession() async {
     try {
       await services.signOut();
+      await _setWatchSyncStatus('Sign in to sync your watch list');
     } on HostError {
       // An older droidtop, or web.session turned off: the next page read says the same.
     }
@@ -335,16 +422,9 @@ class F95Plugin {
   /// `library.updates` `download`, a job: the mirror the person picked on droidtop's record page, opened the way the
   /// game page's Download is ([_acquire]). droidtop places the file as a new version folder of the linked game.
   Future<Map<String, dynamic>> _download(Map<String, dynamic> args) async {
-    final id = int.tryParse('${args['id'] ?? ''}');
+    final id = _threadId(args['id']);
     if (id == null) return {'ok': false, 'error': 'Missing thread'};
-    final detail = await client.full(id);
-    if (detail == null) return {'ok': false, 'error': 'That thread is private, moved or deleted'};
-    final index = mirrorFor(detail, '${args['link'] ?? ''}');
-    if (index == null) return {'ok': false, 'error': 'The thread no longer lists that link; open the page again'};
-    return _acquire({
-      'ref': {'id': '$id'},
-      'values': {'mirror': '$index'},
-    });
+    return _acquireMirror(id, args['link']);
   }
 
   /// The person's Download: the thread page (signed in, links are for
@@ -352,29 +432,69 @@ class F95Plugin {
   /// with the session, and the file the page starts is handed back as the
   /// acquire reply's download, which droidtop runs in its Downloads place.
   Future<Map<String, dynamic>> _acquire(Map<String, dynamic> args) async {
-    final id = int.tryParse('${(args['ref'] as Map?)?['id'] ?? ''}');
+    final id = _threadId(_field(args['ref'], 'id'));
     if (id == null) return {'ok': false, 'error': 'Missing thread'};
-    if (!await services.signedIn()) {
-      return {'ok': false, 'error': signInForLinks};
+    return _acquireMirror(id, _field(args['values'], 'mirror'));
+  }
+
+  Future<Map<String, dynamic>> _acquireMirror(int id, Object? choice, {bool refreshExpired = true}) async {
+    if (choice is! String || choice.trim().isEmpty) {
+      return {'ok': false, 'error': 'Choose a download mirror on the F95Zone thread page.'};
+    }
+    if (_mirrorIndex(choice) == null) {
+      return {'ok': false, 'error': 'That download choice is no longer available. Reopen the thread page and choose a current mirror.'};
+    }
+    final signedIn = await _signInStatus();
+    if (signedIn == null) {
+      return {
+        'ok': false,
+        'error': 'Droidtop couldn’t check your F95Zone sign-in. Check the account in F95Zone settings, then retry the download.',
+      };
+    }
+    if (!signedIn) {
+      throw HostError('SIGN_IN_REQUIRED', signInForLinks);
     }
     final detail = await client.full(id);
     if (detail == null) return {'ok': false, 'error': 'That thread is private, moved or deleted'};
-    final values = (args['values'] as Map?)?.cast<String, dynamic>() ?? const {};
-    final index = int.tryParse('${values['mirror'] ?? ''}') ?? 0;
-    if (index < 0 || index >= detail.mirrors.length) return {'ok': false, 'error': 'Choose where to download from first'};
+    final index = mirrorFor(detail, choice);
+    if (index == null) {
+      return {'ok': false, 'error': 'That download choice is no longer available. Reopen the thread page and choose a current mirror.'};
+    }
     final mirror = detail.mirrors[index];
     final page = await services.http(detail.url, session: true);
-    if (guestPage(page.body)) {
+    if (page.status == 429) {
+      throw HostError('RATE_LIMITED', 'F95zone asked to slow down. Try again later.');
+    }
+    if (checkPage(page.body)) {
+      throw HostError('BROWSER_CHECK_REQUIRED',
+          'F95zone showed a browser check. Open the thread in Droidtop’s browser, complete the check, then retry the download.');
+    }
+    if (_signedOutPage(page)) {
       await _endSession();
-      return {'ok': false, 'error': signInForLinks};
+      throw HostError('SIGN_IN_REQUIRED', signInForLinks);
     }
-    final link = resolveMirror(page.body, mirror.selector, label: mirror.label, section: mirror.section);
+    if (page.status != 200) {
+      return {'ok': false, 'error': httpError('F95zone', page.status)};
+    }
+    final link = _mirrorAddress(MirrorResolver(page.body), mirror, detail.mirrors.map((entry) => entry.section).toSet());
     if (link == null) {
-      return {'ok': false, 'error': 'The thread page has no ${mirror.label} link now; try another mirror'};
+      return {'ok': false, 'error': 'The selected mirror is unavailable. Open the thread to choose a current mirror.'};
     }
-    final download = await services.openInSession(link);
-    if (download == null) return {'ok': false, 'error': 'No download was started'};
-    return _done('Downloading ${detail.name}', {
+    final opened = await services.openInSession(link);
+    final download = opened.download;
+    if (download == null) {
+      if (opened.expired && refreshExpired) {
+        return _acquireMirror(id, choice, refreshExpired: false);
+      }
+      return {
+        'ok': false,
+        'error': opened.expired
+            ? 'That link expired. Reopen the thread and choose a current mirror.'
+            : 'No download was captured. Retry the mirror, or choose another one from the thread.',
+      };
+    }
+    final title = detail.name ?? 'F95zone thread $id';
+    return _done('Downloading $title from ${mirror.label}', {
       'download': jsonEncode(download),
       // droidtop pins the placed game to this engine's player (plugin-api 1.6, engine hint).
       'engine': ?detail.engineId,
@@ -383,13 +503,28 @@ class F95Plugin {
 
   // ----------------------------------------------------------- metadata (A3)
 
-  Future<Map<String, dynamic>> _metadataMatch(Map<String, dynamic> args) async {
-    // A game the person linked to its thread is that thread, no search needed.
-    final linked = int.tryParse('${(args['sourceLinks'] as Map?)?[sourceKey] ?? ''}');
+  Future<Map<String, dynamic>> _metadataMatch(Map<String, dynamic> args, {required bool choosing}) async {
+    final linked = _threadId(_field(args['sourceLinks'], sourceKey));
     if (linked != null) {
+      ThreadDetail? detail;
+      if (choosing) {
+        try {
+          detail = await _scrapeThread(linked);
+        } on HostError {
+          // Keep the existing link visible even when its name cannot be loaded.
+        } on FormatException {
+          // A malformed index entry also leaves the link intact.
+        }
+      }
+      // Droidtop asks separately without sourceLinks for alternatives.
       return Reply.ok({
         'candidates': [
-          {'ids': {'thread': '$linked'}, 'confidence': 1.0},
+          {
+            'ids': {'thread': '$linked'},
+            'confidence': 1.0,
+            if (detail?.name case final String name) 'title': name,
+            if (detail?.developer case final String developer) 'developer': developer,
+          },
         ],
       });
     }
@@ -403,26 +538,36 @@ class F95Plugin {
       if (key.isNotEmpty) queries.putIfAbsent(key, () => query);
     }
     final found = <int, String>{};
+    FormatException? searchFailure;
     for (final entry in queries.entries) {
-      for (final t in await _scrapeSearch(entry.key, entry.value)) {
-        if (nameKey(t.key) == entry.key) found.putIfAbsent(t.value, () => t.key);
+      try {
+        for (final t in await _scrapeSearch(entry.key, entry.value)) {
+          if (nameKey(t.key) == entry.key) found.putIfAbsent(t.value, () => t.key);
+        }
+      } on FormatException catch (error) {
+        // The other query can still produce candidates for a manual picker.
+        // An automatic match needs every query before it can decide uniqueness.
+        if (!choosing) rethrow;
+        searchFailure ??= error;
       }
     }
+    if (found.isEmpty && searchFailure != null) throw searchFailure;
     return Reply.ok({
       'candidates': [
-        for (final t in found.entries) {'ids': {'thread': '${t.key}'}, 'confidence': found.length == 1 ? 0.95 : 0.6, 'title': t.value},
+        for (final t in found.entries) {'ids': {'thread': '${t.key}'}, 'confidence': searchFailure == null && found.length == 1 ? 0.95 : 0.6, 'title': t.value},
       ],
     });
   }
 
   Future<Map<String, dynamic>> _metadataFetch(Map<String, dynamic> args) async {
-    final id = int.tryParse('${(args['ids'] as Map?)?['thread'] ?? ''}');
+    final id = _threadId(_field(args['ids'], 'thread'));
     if (id == null) return Reply.error('INVALID_ARGS', 'Missing thread');
     final detail = await _scrapeThread(id);
     if (detail == null) return Reply.error('NOT_FOUND', 'That thread is private, moved or deleted');
     return Reply.ok({
       // The thread this game is, so droidtop links the game to it: the next scrape and the update checks find it.
       'sourceLinks': {sourceKey: '$id'},
+      if (detail.name case final String name) 'title': name,
       // The thread's banner, the picture people know a game by: droidtop fetches it itself as the cover.
       if (detail.image != null) 'cover': detail.image,
       if (detail.description != null) 'description': detail.description,
@@ -438,16 +583,25 @@ class F95Plugin {
   static const int scrapeCacheMs = 7 * 24 * 60 * 60 * 1000;
 
   Future<Map<String, dynamic>?> _fresh(String name) async {
-    final kept = await services.readJson(name);
-    if (kept is! Map) return null;
-    final at = (kept['at'] as num?)?.toInt() ?? 0;
+    final Object? kept;
+    try {
+      kept = await services.readJson(name);
+    } on HostError {
+      return null;
+    } on FormatException {
+      return null;
+    }
+    if (kept is! Map<String, dynamic>) return null;
+    final timestamp = kept['at'];
+    if (timestamp is! int) return null;
+    final at = timestamp;
     final age = _now() - at;
-    return age >= 0 && age < scrapeCacheMs ? kept.cast<String, dynamic>() : null;
+    return age >= 0 && age < scrapeCacheMs ? kept : null;
   }
 
   Future<void> _keep(String name, Map<String, dynamic> value) async {
     try {
-      await services.writeJson(name, {'at': _now(), ...value});
+      await services.writeJson(name, {'at': _now(), ...value}, atomic: true);
     } on HostError {
       // Over the data quota: this answer is still good, it is only not kept.
     }
@@ -457,11 +611,11 @@ class F95Plugin {
   Future<List<MapEntry<String, int>>> _scrapeSearch(String key, String query) async {
     final name = 'cache/search-$key.json';
     final kept = await _fresh(name);
-    if (kept != null) {
-      return [
-        for (final t in (kept['threads'] as List? ?? const []).whereType<Map>())
-          if ((t['id'] as num?) != null) MapEntry('${t['title'] ?? ''}', (t['id'] as num).toInt()),
-      ];
+    final threads = kept?['threads'];
+    if (threads is List && threads.every((row) =>
+        row is Map && row['id'] is int && (row['id'] as int) > 0 &&
+        row['title'] is String && (row['title'] as String).trim().isNotEmpty)) {
+      return [for (final t in threads.cast<Map>()) MapEntry(t['title'] as String, t['id'] as int)];
     }
     final found = [for (final t in await client.search(query, rows: 15)) MapEntry(t.title, t.id)];
     await _keep(name, {'threads': [for (final t in found) {'id': t.value, 'title': t.key}]});
@@ -476,81 +630,189 @@ class F95Plugin {
     if (root is Map) return ThreadDetail.parse(id, root.cast<String, dynamic>());
     final fresh = await client.fullJson(id);
     if (fresh == null) return null;
+    final detail = ThreadDetail.parse(id, fresh);
     await _keep(name, {'index': fresh});
-    return ThreadDetail.parse(id, fresh);
+    return detail;
   }
 
   // ----------------------------------------------------------- settings (C)
 
+  Future<bool?> _signInStatus() async {
+    try {
+      return await services.signedIn();
+    } on HostError {
+      return null;
+    }
+  }
+
   /// `ui.facets` `get`: the plugin's settings page (droidtop docs/plugin-api.md 1.10); no other target is declared.
   Future<Map<String, dynamic>> _facets(String target) async {
     if (target != settingsTarget) return {'facets': <Map<String, dynamic>>[]};
-    final signedIn = await services.signedIn();
-    final context = Context.fromJson(await services.readJson(_contextFile));
-    return settingsFacets(signedIn: signedIn, watched: context.active.length, syncedAt: context.siteSyncedAt);
+    bool? signedIn;
+    var sessionDenied = false;
+    try {
+      signedIn = await services.signedIn();
+    } on HostError catch (error) {
+      sessionDenied = error.code == 'PERMISSION_DENIED';
+    }
+    Context? context;
+    try {
+      context = await _readWatchContext();
+    } on HostError {
+      // Keep settings visible so the person can retry or sign in.
+    }
+    return settingsFacets(
+      signedIn: signedIn,
+      sessionDenied: sessionDenied,
+      watched: context?.active.length,
+      syncedAt: context?.siteSyncedAt ?? 0,
+      pending: context == null ? 0 : context.watched.values.where(context.needsWatchSync).length,
+    );
   }
 
   /// The record page's watch switch, a job (droidtop docs/plugin-api.md 1.10, item.page `toggle`): the thread is
   /// watched or unwatched here at once, then the watch list is synced, which sends the change to F95zone.
-  Future<String> setWatched(Map<String, dynamic> args) async {
-    final id = int.tryParse('${args['id'] ?? ''}');
-    if (id == null) return 'Missing thread';
-    final on = args['value'] == true || '${args['value']}' == 'true';
-    final now = _now();
-    final context = Context.fromJson(await services.readJson(_contextFile));
+  Future<String> setWatched(Map<String, dynamic> args) {
+    _queuedSync = null;
+    return _withWatchList(() => _setWatched(args));
+  }
+
+  Future<String> _setWatched(Map<String, dynamic> args) async {
+    final id = _threadId(args['id']);
+    if (id == null) throw HostError('INVALID_ARGS', 'Missing thread');
+    final value = args['value'];
+    if (value != true && value != false && value != 'true' && value != 'false') {
+      throw HostError('INVALID_ARGS', 'Choose whether to watch this thread.');
+    }
+    final on = value == true || value == 'true';
+    final context = await _readWatchContext();
+    final now = context.nextWatchTimestamp(_now());
     final known = context.watched[id];
+    final name = args['name'] is String ? (args['name'] as String).trim() : '';
     if (known == null) {
-      context.watched[id] = WatchedThread(id: id, name: '${args['name'] ?? ''}', changedAt: now, watched: on);
+      context.watched[id] = WatchedThread(id: id, name: name, changedAt: now, watched: on);
     } else {
+      if (known.name.trim().isEmpty && name.isNotEmpty) {
+        known.name = name;
+        known.fieldAt['name'] = now;
+      }
+      // The cached value can already match even if the actual site has changed.
       known
         ..watched = on
         ..changedAt = now
         ..fieldAt['watched'] = now;
     }
-    await publishContext(context);
-    await services.writeJson(_contextFile, context.toJson());
-    if (!await services.signedIn()) {
-      return on
-          ? 'On your watch list here. Sign in to F95zone to send it there'
-          : 'Off your watch list here. Sign in to F95zone to send it there';
+    await _saveAndPublishContext(context);
+    try {
+      await _syncWatched();
+      return on ? 'Watching this thread on F95Zone.' : 'Stopped watching this thread on F95Zone.';
+    } on HostError catch (error) {
+      if (error.code == 'SIGN_IN_REQUIRED') {
+        return on
+            ? 'On your watch list here. Sign in to F95zone to send it there'
+            : 'Off your watch list here. Sign in to F95zone to send it there';
+      }
+      return 'Watch-list change saved here. F95zone sync stopped: ${error.message}';
+    } on FormatException {
+      return 'Watch-list change saved here. F95zone sent an unreadable response. Try syncing again.';
     }
-    return await syncWatched();
   }
 
-  /// Publishes the watched threads as the context's copy (`context.publish`), which droidtop syncs with the paired
-  /// computers; the caller writes [context] after. A droidtop without context sync, or one the person has not let
-  /// sync this plugin's data, changes nothing here.
-  Future<void> publishContext(Context context) async {
+  /// Keep local changes before publishing them to paired devices. Only record the new copy keys after publication.
+  Future<void> _saveAndPublishContext(Context context) async {
+    await services.writeJson(_contextFile, context.toJson(), atomic: true);
     try {
       await services.contextOpen(contextId, contextFields);
       await services.contextPublish(contextId, context.toCopy());
-      context.copyKeys = context.active.map((w) => w.id).toSet();
+      final keys = context.active.map((w) => w.id).toSet();
+      if (keys.length == context.copyKeys.length && keys.containsAll(context.copyKeys)) return;
+      context.copyKeys = keys;
+      await services.writeJson(_contextFile, context.toJson(), atomic: true);
     } on HostError {
-      // Published again with the next change; the watch list itself is kept either way.
+      // Publication and its bookkeeping can be retried after the local watch change is saved.
     }
   }
 
   /// The `context.received` event: droidtop made a merged copy current; it is brought into the watch list here. A
   /// thread watched or unwatched by it is sent to F95zone at the next watch-list sync.
-  Future<bool> takeReceived() async {
+  Future<bool> takeReceived() {
+    _queuedSync = null;
+    return _withWatchList(_takeReceived);
+  }
+
+  Future<bool> _takeReceived() async {
     final copy = await services.contextCopy(contextId);
-    final records = ((copy['records'] as Map?) ?? const {}).cast<String, dynamic>();
-    final context = Context.fromJson(await services.readJson(_contextFile));
-    final changed = context.takeCopy(records, _now());
-    if (changed) await services.writeJson(_contextFile, context.toJson());
+    final records = copy['records'];
+    if (records is! Map || records.entries.any((entry) {
+      final key = entry.key;
+      final row = entry.value;
+      if (key is! String || (int.tryParse(key) ?? 0) <= 0 || row is! Map) return true;
+      return const ['name', 'version', 'installed', 'finished', 'notes'].any((field) {
+        final value = row[field];
+        return value != null && value is! String;
+      });
+    })) {
+      throw HostError('FAILED', 'The paired device sent an unreadable watch list.');
+    }
+    final context = await _readWatchContext();
+    final changed = context.takeCopy(records.cast<String, dynamic>(), context.nextWatchTimestamp(_now()));
+    if (changed) await services.writeJson(_contextFile, context.toJson(), atomic: true);
     return changed;
   }
 
   /// Reads the watch list from F95zone, sends it what was changed here, and
   /// keeps the result as the plugin's context (docs/CONTEXT.md).
-  Future<String> syncWatched() async {
-    if (!await services.signedIn()) return 'Sign in to F95zone first';
-    final context = Context.fromJson(await services.readJson(_contextFile));
+  Future<String> syncWatched() {
+    final queued = _queuedSync;
+    if (queued != null) return queued;
+    late final Future<String> sync;
+    sync = _withWatchList(_syncWatched).whenComplete(() {
+      if (identical(_queuedSync, sync)) _queuedSync = null;
+    });
+    _queuedSync = sync;
+    return sync;
+  }
+
+  Future<String> _syncWatched() async {
+    try {
+      return await _syncWatchedOnce();
+    } on HostError catch (error) {
+      if (error.code == 'SIGN_IN_STATUS_UNAVAILABLE') {
+        await _setWatchSyncStatus('Could not check sign-in. Sync to try again.');
+      } else if (error.code == 'PERMISSION_DENIED') {
+        await _setWatchSyncStatus('Allow sign-in access in F95zone Permissions to sync your watch list.');
+      } else if (error.code == 'BROWSER_CHECK_REQUIRED') {
+        await _setWatchSyncStatus(error.message);
+      } else if (error.code != 'SIGN_IN_REQUIRED') {
+        await _setWatchSyncStatus('Watch-list sync stopped. Try syncing again.');
+      }
+      rethrow;
+    } on FormatException {
+      await _setWatchSyncStatus('Watch-list sync stopped. Try syncing again.');
+      rethrow;
+    }
+  }
+
+  Future<String> _syncWatchedOnce() async {
+    final bool signedIn;
+    try {
+      signedIn = await services.signedIn();
+    } on HostError catch (error) {
+      if (error.code == 'PERMISSION_DENIED') {
+        throw HostError('PERMISSION_DENIED', 'Allow sign-in access in F95zone Permissions to sync your watch list.');
+      }
+      throw HostError('SIGN_IN_STATUS_UNAVAILABLE', 'Droidtop couldn’t check your F95Zone sign-in. Check the account in F95Zone settings, then sync again.');
+    }
+    if (!signedIn) {
+      await _setWatchSyncStatus('Sign in to sync your watch list');
+      throw HostError('SIGN_IN_REQUIRED', 'Sign in to F95zone first');
+    }
+    final context = await _readWatchContext();
     final site = <int, String>{};
     String? csrf;
     for (var page = 1; page <= 50; page++) {
       final answer = await services.http('https://f95zone.to/watched/threads?page=$page', session: true);
-      _requireWatchPage(answer);
+      await _requireWatchPage(answer);
       final token = csrfToken(answer.body);
       if (token == null) throw HostError('FAILED', 'F95zone sent a page without its watch-list form. Try again later.');
       csrf ??= token;
@@ -559,34 +821,41 @@ class F95Plugin {
         if (name != null) await services.setAccount(name);
       }
       final found = watchedThreads(answer.body);
+      final hasNext = _hasNextWatchPage(answer.body);
+      if (found.isEmpty && (page > 1 || hasNext || !_emptyWatchList.hasMatch(answer.body))) {
+        throw HostError('FAILED', 'F95zone did not send the complete watch list. Try again later.');
+      }
+      if (found.keys.any(site.containsKey)) {
+        throw HostError('FAILED', 'F95zone showed the same thread on more than one watch-list page. Try syncing again later.');
+      }
       site.addAll(found);
-      if (!answer.body.contains('pageNav-jump--next')) break;
-      if (page == 50 || found.isEmpty) {
+      if (!hasNext) break;
+      if (page == 50) {
         throw HostError('FAILED', 'F95zone did not send the complete watch list. Try again later.');
       }
     }
     final pending = context.pendingForSite(site);
     var sent = 0;
-    for (final change in pending.entries) {
-      if (csrf == null) throw HostError('SIGN_IN_REQUIRED', 'Sign in to F95zone again before syncing changes.');
-      final answer = await services.http(
-        'https://f95zone.to/threads/${change.key}/watch',
-        method: 'POST',
-        session: true,
-        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-        body: '_xfToken=${Uri.encodeQueryComponent(csrf)}&_xfResponseType=json&_xfWithData=1${change.value ? '' : '&stop=1'}',
-      );
-      _requireWatchPage(answer);
-      Object? result;
-      try {
-        result = jsonDecode(answer.body);
-      } on FormatException {
-        throw HostError('FAILED', 'F95zone did not confirm the watch-list change. Try again later.');
-      }
-      if (result is! Map || result['status'] != 'ok') {
-        throw HostError('FAILED', 'F95zone did not confirm the watch-list change. Try again later.');
-      }
-      if (answer.status == 200) {
+    try {
+      for (final change in pending.entries) {
+        if (csrf == null) throw HostError('SIGN_IN_REQUIRED', 'Sign in to F95zone again before syncing changes.');
+        final answer = await services.http(
+          'https://f95zone.to/threads/${change.key}/watch',
+          method: 'POST',
+          session: true,
+          headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+          body: '_xfToken=${Uri.encodeQueryComponent(csrf)}&_xfResponseType=json&_xfWithData=1${change.value ? '' : '&stop=1'}',
+        );
+        await _requireWatchPage(answer);
+        Object? result;
+        try {
+          result = jsonDecode(answer.body);
+        } on FormatException {
+          throw HostError('FAILED', 'F95zone did not confirm the watch-list change. Try again later.');
+        }
+        if (result is! Map || result['status'] != 'ok') {
+          throw HostError('FAILED', 'F95zone did not confirm the watch-list change. Try again later.');
+        }
         sent++;
         if (change.value) {
           site[change.key] = context.watched[change.key]?.name ?? '';
@@ -594,24 +863,54 @@ class F95Plugin {
           site.remove(change.key);
         }
       }
+      context.mergeSite(site, context.nextWatchTimestamp(_now()));
+      await _saveAndPublishContext(context);
+    } on HostError catch (error) {
+      if (sent == 0) rethrow;
+      throw HostError(error.code, 'F95zone confirmed $sent watch-list changes before sync stopped. ${error.message}');
     }
-    context.mergeSite(site, _now());
-    await publishContext(context);
-    await services.writeJson(_contextFile, context.toJson());
-    await services.setSettingText('sync', sub: '${context.active.length} watched threads');
+    await _setWatchSyncStatus('${context.active.length} watched threads');
     return 'Watch list: ${context.active.length} threads${sent > 0 ? ', $sent changes sent to F95zone' : ''}';
+  }
+
+  Future<Context> _readWatchContext() async {
+    final saved = await services.readJson(_contextFile, preserveOnError: true);
+    if (saved == null) return Context();
+    const message = 'Saved watch data could not be read. Try again later.';
+    final watched = saved is Map ? saved['watched'] : null;
+    if (watched is! List) throw HostError('FAILED', message);
+    final ids = <int>{};
+    for (final row in watched) {
+      final id = row is Map ? row['id'] : null;
+      if (id is! num || !id.isFinite || id <= 0 || id != id.toInt() || !ids.add(id.toInt())) {
+        throw HostError('FAILED', message);
+      }
+    }
+    try {
+      return Context.fromJson(saved);
+    } on TypeError {
+      throw HostError('FAILED', message);
+    }
+  }
+
+  // An incomplete snapshot must never turn missing pages into remote removals.
+  Future<void> _requireWatchPage(HttpAnswer answer) async {
+    if (checkPage(answer.body)) {
+      throw HostError('BROWSER_CHECK_REQUIRED',
+          'F95zone needs a browser check. Open F95zone in Droidtop’s browser, complete the check yourself, then sync again.');
+    }
+    if (_signedOutPage(answer)) {
+      await _endSession();
+      throw HostError('SIGN_IN_REQUIRED', 'Sign in to F95zone again before syncing the watch list.');
+    }
+    if (answer.status == 429) throw HostError('RATE_LIMITED', 'F95zone asked to slow down.');
+    if (answer.status != 200) throw HostError('FAILED', httpError('F95zone', answer.status));
   }
 }
 
-// An incomplete snapshot must never turn missing pages into remote removals.
-void _requireWatchPage(HttpAnswer answer) {
-  if (checkPage(answer.body)) throw HostError('BROWSER_CHECK_REQUIRED', 'F95zone showed a browser check.');
-  if (answer.status == 401 || guestPage(answer.body)) {
-    throw HostError('SIGN_IN_REQUIRED', 'Sign in to F95zone again before syncing the watch list.');
-  }
-  if (answer.status == 429) throw HostError('RATE_LIMITED', 'F95zone asked to slow down.');
-  if (answer.status != 200) throw HostError('FAILED', httpError('F95zone', answer.status));
-}
+// A guest marker on an error page does not prove the saved session has ended.
+bool _signedOutPage(HttpAnswer answer) =>
+    answer.status == 401 || (answer.status == 200 && guestPage(answer.body));
 
 /// The signed-in member's name from a XenForo page's navigation, or null.
 String? accountName(String html) {
@@ -623,18 +922,49 @@ String? accountName(String html) {
 /// XenForo's CSRF token, which every form post carries (`data-csrf` on the page's root element).
 String? csrfToken(String html) => RegExp(r'''data-csrf\s*=\s*["']([^"']+)["']''').firstMatch(html)?.group(1);
 
+final _emptyWatchList = RegExp(r'>\s*You are not watching any threads[.]?\s*<', caseSensitive: false);
+
+final _primaryWatchLink = RegExp(
+    r'''<a(?=\s)([^>]*\sdata-tp-primary\s*=\s*(?:"on"|'on')[^>]*)>(.*?)</a>''',
+    caseSensitive: false,
+    dotAll: true,
+);
+
 /// The threads a watched-threads page lists: thread id -> title, from the
 /// list's primary thread links (`data-tp-primary="on"`).
 Map<int, String> watchedThreads(String html) {
   final out = <int, String>{};
-  final link = RegExp(r'<a\s([^>]*data-tp-primary\s*=\s*"on"[^>]*)>(.*?)</a>', caseSensitive: false, dotAll: true);
-  for (final m in link.allMatches(html)) {
-    final href = RegExp(r'''href\s*=\s*["']([^"']+)["']''').firstMatch(m.group(1)!)?.group(1) ?? '';
-    final id = F95Thread.parse(href.startsWith('/') ? 'f95zone.to$href' : href);
-    if (id == null) continue;
-    out[id] = m.group(2)!.replaceAll(RegExp(r'<[^>]+>'), '').replaceAll('&amp;', '&').replaceAll(RegExp(r'\s+'), ' ').trim();
+  final forum = Uri.https('f95zone.to', '/');
+  for (final m in _primaryWatchLink.allMatches(html)) {
+    final href = RegExp(r'''\shref\s*=\s*(["'])(.*?)\1''', caseSensitive: false).firstMatch(m.group(1)!)?.group(2) ?? '';
+    final link = Uri.tryParse(href.trim());
+    final id = link == null ? null : F95Thread.parse(forum.resolveUri(link).toString());
+    if (id == null) {
+      throw HostError('FAILED', 'F95zone sent a watch-list entry the plugin could not read. Try syncing again later.');
+    }
+    final name = m.group(2)!.replaceAll(RegExp(r'<[^>]+>'), '').replaceAll('&amp;', '&').replaceAll(RegExp(r'\s+'), ' ').trim();
+    final previous = out[id];
+    if (previous != null && previous.isNotEmpty && name.isNotEmpty && previous != name) {
+      throw HostError('FAILED', 'F95zone sent conflicting entries for one watched thread. Try syncing again later.');
+    }
+    if (previous == null || previous.isEmpty) out[id] = name;
   }
   return out;
+}
+
+bool _hasNextWatchPage(String html) {
+  final linkClass = RegExp(r'''<a(?=\s)[^>]*\sclass\s*=\s*(["'])(.*?)\1''', caseSensitive: false, dotAll: true);
+  if (linkClass.allMatches(html).any(
+    (match) => match.group(2)!.split(RegExp(r'\s+')).contains('pageNav-jump--next'),
+  )) {
+    return true;
+  }
+  // A compact pager can expose the next page only as a link relation.
+  final nextRelation = RegExp(r'''<(?:a|link)(?=\s)[^>]*\srel\s*=\s*(["'])(.*?)\1''',
+      caseSensitive: false, dotAll: true);
+  return nextRelation.allMatches(html).any(
+    (match) => match.group(2)!.toLowerCase().split(RegExp(r'\s+')).contains('next'),
+  );
 }
 
 // --------------------------------------------------------------- views
@@ -657,34 +987,74 @@ Map<String, dynamic> _view(String title, List<Map<String, dynamic>> items, {Stri
 /// What a download needs from a person F95zone does not know as a member: download links are for members only.
 const signInForLinks = 'Sign in to F95zone to get download links';
 
-/// A record page's link for mirror [index]: its place and its label, so a thread that changed since is noticed.
-String mirrorLink(int index, Mirror mirror) => '$index:${mirror.label}';
+/// A download choice identifies its section, label and selector as well as its position.
+String mirrorLink(int index, Mirror mirror) =>
+    '$index:${jsonEncode([mirror.section, mirror.label, mirror.selector])}';
+
+// Droidtop drops record link tokens longer than this in its download contract.
+const _maxMirrorLinkLength = 2048;
+
+int? _mirrorIndex(String link) {
+  if (link.length > _maxMirrorLinkLength) return null;
+  final colon = link.indexOf(':');
+  if (colon <= 0 || colon == link.length - 1) return null;
+  final index = int.tryParse(link.substring(0, colon));
+  return index != null && index >= 0 ? index : null;
+}
 
 /// The mirror a record page's [link] names, if the thread still lists it at that place under that label.
 int? mirrorFor(ThreadDetail detail, String link) {
-  final colon = link.indexOf(':');
-  final index = colon > 0 ? int.tryParse(link.substring(0, colon)) : null;
-  if (index == null || index < 0 || index >= detail.mirrors.length) return null;
-  return detail.mirrors[index].label == link.substring(colon + 1) ? index : null;
+  final index = _mirrorIndex(link);
+  if (index == null) return null;
+  // The thread may have inserted or reordered mirrors since the picker opened.
+  // Use the original slot only to compare the token. Reject ambiguous matches
+  // even when one of the duplicates still occupies the original slot.
+  int? current;
+  for (var slot = 0; slot < detail.mirrors.length; slot++) {
+    if (mirrorLink(index, detail.mirrors[slot]) != link) continue;
+    if (current != null) return null;
+    current = slot;
+  }
+  if (current != null) return current;
+
+  // Older cached pages used just the slot and label. Keep that choice only if the label still
+  // identifies one mirror on the whole thread and it has not moved.
+  if (index >= detail.mirrors.length) return null;
+  final legacyLabel = link.substring(link.indexOf(':') + 1);
+  if (detail.mirrors[index].label != legacyLabel) return null;
+  return detail.mirrors.where((mirror) => mirror.label == legacyLabel).length == 1 ? index : null;
 }
 
 /// Each mirror's https address on the thread page [html], by the mirror's place; a mirror the page has no link for is
 /// left out.
-Map<int, String> mirrorAddresses(ThreadDetail d, String html) => {
-      for (var i = 0; i < d.mirrors.length; i++)
-        if (resolveMirror(html, d.mirrors[i].selector, label: d.mirrors[i].label, section: d.mirrors[i].section) case final String url when url.startsWith('https://') && url.length <= 2048) i: url,
-    };
+Map<int, String> mirrorAddresses(ThreadDetail detail, String html) {
+  final resolver = MirrorResolver(html);
+  final sections = detail.mirrors.map((mirror) => mirror.section).toSet();
+  return {
+    for (var i = 0; i < detail.mirrors.length; i++)
+      if (_mirrorAddress(resolver, detail.mirrors[i], sections) case final String url) i: url,
+  };
+}
+
+String? _mirrorAddress(MirrorResolver resolver, Mirror mirror, Set<String> sections) {
+  final address = resolver.resolve(
+    mirror.selector, label: mirror.label, section: mirror.section, otherSections: sections,
+  );
+  if (address == null || address.length > 2048) return null;
+  final uri = Uri.tryParse(address);
+  return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty && uri.userInfo.isEmpty ? address : null;
+}
 
 /// The systems a thread's download heading names ("Win/Linux" is Windows and Linux), in droidtop's words and order
 /// (droidtop docs/plugin-api.md 1.10, the download bundle's `systems`; Droidtop/tracker#617). Empty for a heading that
 /// names none ("Extras"), which droidtop shows with every system.
 List<String> systemsOf(String heading) {
-  final spaced = heading.replaceAll(RegExp(r'[/\-&,+|]'), ' ');
+  final spaced = heading.replaceAll(RegExp(r'[/_\-&,+|]'), ' ');
   bool names(String pattern) => RegExp(pattern, caseSensitive: false).hasMatch(spaced);
   return [
-    if (names(r'\b(win(dows|32|64)?|pc)\b')) 'windows',
+    if (names(r'\b(win(?:dows)?(?:32|64)?|pc)\b')) 'windows',
     if (names(r'\blinux\b')) 'linux',
-    if (names(r'\b(mac(os)?|osx|apple)\b')) 'mac',
+    if (names(r'\b(mac(os)?|os\s*x|apple)\b')) 'mac',
     if (names(r'\b(android|apk)\b')) 'android',
   ];
 }
@@ -699,7 +1069,14 @@ const Map<String, String> metadataStatus = {
 
 /// The thread as one item of droidtop's item page (droidtop docs/plugin-api.md 1.10, contract 3): its metadata,
 /// description, cover, mirrors and thread link as bundles, kept by droidtop for a day.
-Map<String, dynamic> itemPageOf(ThreadDetail d, {Map<int, String> addresses = const {}, bool? watched}) => {
+Map<String, dynamic> itemPageOf(
+  ThreadDetail d, {
+  Map<int, String> addresses = const {},
+  String? downloadStatus,
+  bool? watched,
+  bool watchPending = false,
+  bool watchUnavailable = false,
+}) => {
       'source': 'f95zone',
       'id': '${d.id}',
       'ttl': 86400,
@@ -708,7 +1085,7 @@ Map<String, dynamic> itemPageOf(ThreadDetail d, {Map<int, String> addresses = co
           'id': 'meta',
           'kind': 'metadata',
           'v': 1,
-          'title': d.name,
+          'title': d.displayName,
           'version': ?d.version,
           'developer': ?d.developer,
           'engine': ?d.engine,
@@ -721,7 +1098,9 @@ Map<String, dynamic> itemPageOf(ThreadDetail d, {Map<int, String> addresses = co
         if (d.description != null || d.changelog != null)
           {'id': 'about', 'kind': 'description', 'v': 1, 'overview': ?d.description, 'changelog': ?d.changelog},
         if (d.image case final String image when image.startsWith('https://'))
-          {'id': 'cover', 'kind': 'image', 'v': 1, 'role': 'cover', 'url': image, 'alt': d.name},
+          {'id': 'cover', 'kind': 'image', 'v': 1, 'role': 'cover', 'url': image, 'alt': d.displayName},
+        if (downloadStatus != null)
+          {'id': 'dl-status', 'kind': 'info', 'v': 1, 'label': 'Downloads', 'sub': downloadStatus},
         if (d.mirrors.isNotEmpty)
           {
             'id': 'dl',
@@ -729,11 +1108,13 @@ Map<String, dynamic> itemPageOf(ThreadDetail d, {Map<int, String> addresses = co
             'v': 1,
             'entries': [
               for (var i = 0; i < d.mirrors.length; i++)
-                {
+                if (mirrorLink(i, d.mirrors[i]) case final link
+                    when link.length <= _maxMirrorLinkLength || addresses.containsKey(i))
+                  {
                   'section': d.mirrors[i].section,
                   'host': d.mirrors[i].label,
                   'label': d.mirrors[i].label,
-                  'link': mirrorLink(i, d.mirrors[i]),
+                  if (link.length <= _maxMirrorLinkLength) 'link': link,
                   if (addresses[i] case final String url) ...{'url': url, 'kind': 'page'},
                   if (systemsOf(d.mirrors[i].section) case final systems when systems.isNotEmpty) 'systems': systems,
                 },
@@ -747,13 +1128,21 @@ Map<String, dynamic> itemPageOf(ThreadDetail d, {Map<int, String> addresses = co
             {'kind': 'source', 'label': 'F95zone thread', 'url': d.url},
           ],
         },
-        if (watched != null)
+        if (watchUnavailable)
+          {
+            'id': 'watch',
+            'kind': 'info',
+            'v': 1,
+            'label': 'Watch list',
+            'sub': 'Could not read the saved watch list. Try reopening the game page.',
+          }
+        else if (watched != null)
           {
             'id': 'watch',
             'kind': 'toggle',
             'v': 1,
             'label': 'On my watch list',
-            'sub': 'Synced with your F95zone watch list',
+            'sub': watchPending ? 'Saved here, waiting to sync with F95zone' : 'Your F95zone watch list',
             'value': watched,
             'call': {
               'op': 'setWatched',
@@ -789,25 +1178,29 @@ Map<String, dynamic> searchResult(ThreadSummary t) => {
 
 /// `library.sources` `detail`: what the thread is, a picker over its
 /// mirrors, and the one Download job.
-Map<String, dynamic> detailView(ThreadDetail d, {required bool signedIn}) {
+Map<String, dynamic> detailView(ThreadDetail d, {required bool? signedIn}) {
   final options = [
-    for (var i = 0; i < d.mirrors.length; i++) {'value': '$i', 'label': '${d.mirrors[i].section} · ${d.mirrors[i].label}'},
+    for (var i = 0; i < d.mirrors.length; i++)
+      if (mirrorLink(i, d.mirrors[i]) case final link when link.length <= _maxMirrorLinkLength)
+        {'value': link, 'label': '${d.mirrors[i].section} · ${d.mirrors[i].label}'},
   ];
-  return _view(d.name, [
+  return _view(d.displayName, [
     if (d.version != null) {'type': 'info', 'id': 'version', 'title': 'Version', 'value': d.version},
     if (d.developer != null) {'type': 'info', 'id': 'developer', 'title': 'Developer', 'value': d.developer},
     if (d.engine != null) {'type': 'info', 'id': 'engine', 'title': 'Engine', 'value': d.engine},
     if (d.status != null) {'type': 'info', 'id': 'status', 'title': 'Status', 'value': d.status},
     if (d.description != null)
       {'type': 'info', 'id': 'about', 'title': 'About', 'subtitle': d.description!.length > 600 ? '${d.description!.substring(0, 600)}…' : d.description},
-    if (!signedIn)
+    if (signedIn != true)
       {
         'type': 'info',
         'id': 'signin',
-        'title': 'Sign in to download',
-        'subtitle': 'F95zone shows download links to members.',
+        'title': signedIn == null ? 'Could not check sign-in' : 'Sign in to download',
+        'subtitle': signedIn == null
+            ? 'Open this result again to retry, or sign in to F95Zone.'
+            : 'F95zone shows download links to members.',
       },
-    if (!signedIn)
+    if (signedIn != true)
       {
         'type': 'button',
         'id': 'signin-button',
@@ -815,9 +1208,14 @@ Map<String, dynamic> detailView(ThreadDetail d, {required bool signedIn}) {
         'action': {'kind': 'job', 'op': 'signIn', 'title': 'Sign in to F95zone'},
       }
     else if (options.isEmpty)
-      {'type': 'info', 'id': 'none', 'title': 'No downloads listed', 'subtitle': 'The thread lists no download mirrors.'}
+      {
+        'type': 'info',
+        'id': 'none',
+        'title': 'No download links available here',
+        'subtitle': 'Open the thread to see the links it lists.',
+      }
     else ...[
-      {'type': 'choice', 'id': 'mirror', 'title': 'Download from', 'options': options, 'value': '0'},
+      {'type': 'choice', 'id': 'mirror', 'title': 'Download from', 'options': options, 'value': options.first['value']},
       {
         'type': 'button',
         'id': 'acquire',
@@ -825,7 +1223,7 @@ Map<String, dynamic> detailView(ThreadDetail d, {required bool signedIn}) {
         'action': {
           'kind': 'job',
           'op': 'acquire',
-          'title': 'Download ${d.name}',
+          'title': 'Download ${d.displayName}',
           'args': {
             'ref': {'id': '${d.id}'},
           },
@@ -841,16 +1239,28 @@ const String settingsTarget = 'settings.page';
 /// `ui.facets` on the settings page: the watch list. The F95zone account is droidtop's own account row on this
 /// plugin's page (droidtop docs/SPEC.md 12a, "A plugin's site account"), so no facet signs in, names the account or
 /// signs out.
-Map<String, dynamic> settingsFacets({required bool signedIn, required int watched, required int syncedAt}) => {
+Map<String, dynamic> settingsFacets({
+  required bool? signedIn,
+  required int? watched,
+  required int syncedAt,
+  bool sessionDenied = false,
+  int pending = 0,
+}) => {
       'facets': [
-        if (signedIn)
+        if (!sessionDenied && signedIn != false)
           {
             'id': 'sync',
             'kind': 'action',
             'v': 1,
             'targets': [settingsTarget],
             'label': 'Sync the watch list now',
-            'sub': '$watched watched threads${syncedAt > 0 ? '' : ', never synced'}',
+            'sub': signedIn == null
+                ? 'Could not check sign-in. Sync to try again.'
+                : watched == null
+                ? 'Could not read the saved watch list.'
+                : pending > 0
+                ? '$watched watched threads, $pending waiting to sync'
+                : '$watched watched threads${syncedAt > 0 ? '' : ', never synced'}',
             'call': {'op': 'syncWatched', 'kind': 'job'},
           }
         else
@@ -860,8 +1270,21 @@ Map<String, dynamic> settingsFacets({required bool signedIn, required int watche
             'v': 1,
             'targets': [settingsTarget],
             'label': 'Watch list',
-            'value': '$watched threads',
-            'sub': "Syncs with F95zone once you sign in on droidtop's F95zone account row, on this plugin's page.",
+            if (watched != null) 'value': '$watched threads',
+            'sub': sessionDenied
+                ? 'Allow sign-in access in F95zone Permissions to sync the watch list.'
+                : watched == null
+                ? 'Could not read the saved watch list.'
+                : pending > 0
+                ? '$pending waiting to sync. Sign in to F95Zone to send them.'
+                : 'Sign in to F95Zone on this plugin page to sync.',
           },
       ],
     };
+
+Object? _field(Object? value, String key) => value is Map ? value[key] : null;
+
+int? _threadId(Object? value) {
+  final id = int.tryParse('$value', radix: 10);
+  return id != null && id > 0 ? id : null;
+}

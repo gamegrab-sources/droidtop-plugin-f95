@@ -3,6 +3,173 @@
 Every working build of `main` is a release (`v<version>-<CI run>`); the
 declared version moves with every change to the plugin's sources.
 
+## 0.8.46
+
+- Keep results from readable threads when another F95Zone thread fails to load during a batch update check.
+
+## 0.8.45
+
+- Stop update checks when the F95Zone site or update index rate-limits requests, including when it returns a browser-check page.
+
+## 0.8.44
+
+- Reject malformed or oversized download choices before contacting F95Zone.
+
+## 0.8.43
+
+- Parse the starter post once when loading a thread’s download mirrors.
+
+## 0.8.42
+
+- Ignore malformed download mirror positions instead of opening another link.
+
+## 0.8.41
+
+- Leave ambiguous download mirrors unresolved when the original link position no longer matches.
+
+## 0.8.40
+
+- Recognize OS X in mixed platform headings and classify Windows architecture labels and underscore-separated headings.
+
+## 0.8.39
+
+- Show the sign-in or browser check needed for downloads on the F95zone thread page.
+- Refresh pages with unresolved mirrors sooner so newly available links appear.
+
+## 0.8.38
+
+- Skip invalid thread IDs during update checks.
+
+## 0.8.37
+
+- Preserve the update history file if it contains incomplete entries.
+
+## 0.8.36
+
+- Keep saved update history when a check cannot read it.
+
+## 0.8.35
+
+- Run overlapping update checks in order so they keep each other’s history.
+
+## 0.8.34
+
+- Keep the last saved update history if the new write is interrupted.
+
+## 0.8.33
+
+- Keep the previous metadata cache if writing its replacement is interrupted.
+
+## 0.8.32
+
+- Retry metadata lookups if the saved response ends before its final chunk.
+
+## 0.8.31
+
+- Recover metadata searches when the saved search cache cannot be read.
+
+## 0.8.30
+
+- Report incomplete thread details without replacing the last known game record.
+
+## 0.8.29
+
+- Explain rate limits and other failed thread-detail requests.
+
+## 0.8.28
+
+- Report unreadable search and latest-update responses as errors so they can be retried.
+
+## 0.8.27
+
+- Show how to retry watch-list sync when Droidtop cannot check F95Zone sign-in.
+
+## 0.8.26
+
+- Explain how to retry a download when Droidtop cannot check F95Zone sign-in.
+
+## 0.8.25
+
+- Retry incomplete download mirror lookups sooner when reopening a game.
+
+## 0.8.24
+
+- Keep game details visible when Droidtop cannot check F95Zone sign-in.
+
+## 0.8.23
+
+- Keep watch-list settings available when Droidtop cannot check sign-in.
+
+## 0.8.22
+
+- Keep the watch-list settings visible when saved watches cannot be read.
+
+## 0.8.21
+
+- Explain why the game page cannot show its watch switch when saved state is unreadable.
+
+## 0.8.20
+
+- Fill a missing saved watch title when the game page provides it.
+
+## 0.8.19
+
+- Use one sign-in lookup when saving and syncing a watch change.
+
+## 0.8.18
+
+- Confirm whether the selected thread is watched after a successful sync.
+
+## 0.8.17
+
+- Show the watch-list sync result after signing in from a game page.
+
+## 0.8.16
+
+- Explain how to retry a sign-in that did not finish from a game page.
+
+## 0.8.15
+
+- Continue syncing watches if Droidtop cannot update the F95Zone account label.
+
+## 0.8.14
+
+- Report the watch-list sync outcome even if the settings row cannot update.
+
+## 0.8.13
+
+- Keep the watch-list status in sync with the latest sync attempt.
+
+## 0.8.12
+
+- Show a retry hint when automatic watch-list sync stops after sign-in.
+
+## 0.8.11
+
+- Keep cached watches when an empty response does not explicitly identify an empty watch list.
+
+## 0.8.10
+
+- Keep a locally saved watch change successful if paired-device publication bookkeeping fails.
+
+## 0.8.9
+
+- Confirm that a watch change was saved locally when the F95Zone sign-in check fails.
+
+## 0.8.8
+
+- Continue F95Zone watch-list sync when the page exposes a next-page link without its usual styling.
+
+## 0.8.7
+
+- Keep the selected mirror if it moves within the list. Ask for a fresh choice if it cannot be identified.
+- Explain when a mirror link expires or starts no download, and point back to the thread.
+
+## 0.8.6
+
+- Show the name of the linked thread alongside alternatives when choosing a metadata match in Droidtop.
+- If the selected F95 download link is missing, try another mirror in the same section.
+
 ## 0.8.5
 
 - Offer the F95Checker adapter build-8 with consistent SQLite snapshots and private backups; pin all three published asset hashes.

@@ -13,7 +13,8 @@ class ThreadSummary {
   final String? cover;
 
   static ThreadSummary? fromFeed(Map<String, dynamic> item) {
-    final id = (item['thread_id'] as num?)?.toInt();
+    final rawId = item['thread_id'];
+    final id = rawId is int ? rawId : int.tryParse(rawId?.toString() ?? '');
     if (id == null || id <= 0) return null;
     return ThreadSummary(
       id: id,
@@ -55,7 +56,8 @@ class ThreadDetail {
   });
 
   final int id;
-  final String name;
+  final String? name;
+  String get displayName => name ?? 'F95zone thread $id (name unavailable)';
   final String? version;
   final String? developer;
   final String? engine;
@@ -91,7 +93,7 @@ class ThreadDetail {
     final type = int.tryParse(root['type']?.toString() ?? '');
     return ThreadDetail(
       id: id,
-      name: _blankToNull(root['name']?.toString()) ?? 'Thread $id',
+      name: _blankToNull(root['name']?.toString()),
       version: versionOrNull(root['version']?.toString()),
       developer: _blankToNull(root['developer']?.toString()),
       engine: type == null ? null : engines[type],
@@ -405,31 +407,69 @@ String folderTitle(String folder) {
 /// thread that changed since (a new build, a mirror dropped) moves or loses the Nth link, which is how a thread that
 /// shows a PIXELDRAIN link was reported as having none (Droidtop/tracker#862). So the link is looked for in the first
 /// post only, and the mirror's own [label] (the link's text) and [section] (its heading) settle it when N does not:
-/// the Nth link is taken when its text is the label, otherwise a link with the prefix and the label's text (under the
-/// section's heading first), otherwise the Nth link as before, otherwise the only link with the prefix.
-String? resolveMirror(String html, String selector, {String label = '', String section = ''}) {
-  final given = selector.trim();
-  if (given.startsWith('https://f95zone.to/')) return given;
-  final match = RegExp(r"""^//a\[starts-with\(@href,\s*['"]([^'"]+)['"]\)\](?:\[(\d+)\])?$""").firstMatch(given);
-  if (match == null) return null;
-  final prefix = match.group(1)!;
-  final index = int.tryParse(match.group(2) ?? '1') ?? 1;
-  final post = starterPost(html);
-  final links = [
-    for (final a in _anchors.allMatches(post))
-      if (_unescape(a.group(1)!) case final url when url.startsWith(prefix)) (url: url, text: _text(a.group(2)!), at: a.start),
+/// use the indexed link when it matches the filters, or a unique remaining candidate.
+String? resolveMirror(String html, String selector, {
+  String label = '',
+  String section = '',
+  Iterable<String> otherSections = const [],
+}) {
+  return MirrorResolver(html).resolve(selector, label: label, section: section, otherSections: otherSections);
+}
+
+/// Reads the starter post once when resolving several mirrors from one page.
+class MirrorResolver {
+  MirrorResolver(this._html);
+
+  final String _html;
+  late final String _post = starterPost(_html);
+  late final _links = [
+    for (final anchor in _anchors.allMatches(_post))
+      (url: _unescape(anchor.group(1)!), text: _text(anchor.group(2)!), at: anchor.start),
   ];
-  if (links.isEmpty) return null;
-  final nth = index >= 1 && index <= links.length ? links[index - 1] : null;
-  final wanted = _key(label);
-  if (wanted.isEmpty) return (nth ?? (links.length == 1 ? links.single : null))?.url;
-  if (nth != null && _key(nth.text) == wanted) return nth.url;
-  final named = links.where((l) => _key(l.text) == wanted).toList();
-  if (named.isNotEmpty) {
-    final heading = section.trim().isEmpty ? -1 : post.toLowerCase().indexOf(section.trim().toLowerCase());
-    return (heading < 0 ? named.first : named.firstWhere((l) => l.at > heading, orElse: () => named.first)).url;
+  late final _textRuns = [
+    for (final token in RegExp(r'<[^>]*>|[^<]+').allMatches(_post))
+      if (!token.group(0)!.startsWith('<'))
+        (at: token.start, text: _unescape(token.group(0)!).trim().toLowerCase()),
+  ];
+
+  String? resolve(String selector, {
+    String label = '',
+    String section = '',
+    Iterable<String> otherSections = const [],
+  }) {
+    final given = selector.trim();
+    if (given.startsWith('https://f95zone.to/')) return given;
+    final match = RegExp(r"""^//a\[starts-with\(@href,\s*['"]([^'"]+)['"]\)\](?:\[(\d+)\])?$""").firstMatch(given);
+    if (match == null) return null;
+    final prefix = match.group(1)!;
+    final index = int.tryParse(match.group(2) ?? '1');
+    if (index == null || index < 1) return null;
+    final links = _links.where((link) => link.url.startsWith(prefix)).toList();
+    if (links.isEmpty) return null;
+    final nth = index <= links.length ? links[index - 1] : null;
+    final wanted = _key(label);
+    int headingAt(String name, {int after = -1}) {
+      if (name.isEmpty) return -1;
+      for (final run in _textRuns) {
+        if (run.at > after && (run.text == name || run.text.startsWith('$name:'))) return run.at;
+      }
+      return -1;
+    }
+    final sectionText = section.trim().toLowerCase();
+    final heading = headingAt(sectionText);
+    var end = _post.length;
+    if (heading >= 0) {
+      for (final other in otherSections) {
+        final name = other.trim().toLowerCase();
+        if (name.isEmpty() || name == sectionText) continue;
+        final next = headingAt(name, after: heading);
+        if (next >= 0 && next < end) end = next;
+      }
+    }
+    final candidates = links.where((l) => l.at > heading && l.at < end && (wanted.isEmpty || _key(l.text) == wanted)).toList();
+    if (nth != null && candidates.contains(nth)) return nth.url;
+    return candidates.length == 1 ? candidates.single.url : null;
   }
-  return (nth ?? (links.length == 1 ? links.single : null))?.url;
 }
 
 /// The thread's first post in [html] (XenForo marks it `message-threadStarterPost`), up to the next post; the whole
@@ -574,12 +614,23 @@ class F95Client {
     await _spaced();
     final answer = await services.http(uri.toString());
     if (answer.status != 200) throw HostError('FAILED', httpError('F95zone', answer.status));
-    final root = jsonDecode(answer.body);
-    if (root is! Map || root['status']?.toString() != 'ok') {
+    final invalidFeed = HostError('FAILED', 'F95Zone returned an unreadable games list. Try again later.');
+    final Object? root;
+    try {
+      root = jsonDecode(answer.body);
+    } on FormatException {
+      throw invalidFeed;
+    }
+    if (root is! Map) throw invalidFeed;
+    if (root['status']?.toString() != 'ok') {
       throw HostError('FAILED', query.containsKey('search') ? 'F95zone refused the search. Try again later.' : 'F95zone did not list its latest updates. Try again later.');
     }
-    final data = ((root['msg'] as Map?)?['data'] as List?) ?? const [];
-    return data.whereType<Map>().map((m) => ThreadSummary.fromFeed(m.cast<String, dynamic>())).whereType<ThreadSummary>().toList();
+    final message = root['msg'];
+    final data = message is Map ? message['data'] : null;
+    if (data is! List) throw invalidFeed;
+    final threads = data.whereType<Map<String, dynamic>>().map(ThreadSummary.fromFeed).whereType<ThreadSummary>().toList();
+    if (data.isNotEmpty && threads.isEmpty) throw invalidFeed;
+    return threads;
   }
 
   /// Last-changed stamps for [threads]; a refused batch is asked again one
@@ -604,7 +655,11 @@ class F95Client {
   Future<Map<int, int>?> _fast(List<int> batch) async {
     await _spaced();
     final answer = await services.http('$index/fast?ids=${batch.join(',')}');
+    if (answer.status == 429) throw HostError('RATE_LIMITED', 'The F95Zone update index asked to slow down.');
+    if (answer.status != 200 && checkPage(answer.body)) throw HostError('FAILED', indexNotData(answer.body));
     if (answer.status >= 500 || indexDown(answer.body)) throw HostError('FAILED', "F95Checker's index is down.");
+    if (answer.status == 400) return null;
+    if (answer.status != 200) throw HostError('FAILED', httpError("F95Checker's index", answer.status));
     return parseFastCheck(answer.body, batch);
   }
 
@@ -614,15 +669,17 @@ class F95Client {
   Future<({String name, String? version})?> fromPage(int id) async {
     await _spaced();
     final answer = await services.http(threadUrl(id), session: true);
-    if (answer.status == 404) return null;
-    if (checkPage(answer.body)) throw HostError('BROWSER_CHECK_REQUIRED', 'F95zone showed a browser check.');
     if (answer.status == 429) throw HostError('RATE_LIMITED', 'F95zone asked to slow down.');
+    if (checkPage(answer.body)) throw HostError('BROWSER_CHECK_REQUIRED', 'F95zone showed a browser check.');
+    if (answer.status == 404) return null;
+    if (answer.status == 401) throw HostError('SIGN_IN_REQUIRED', 'Sign in to F95Zone to check this thread.');
     if (answer.status >= 400) throw HostError('FAILED', httpError('F95zone', answer.status));
     final read = parseThreadTitle(answer.body);
     if (read == null) {
-      throw HostError('FAILED', guestPage(answer.body)
-          ? 'F95zone showed this thread only to members.'
-          : "F95zone's thread page has no title this plugin can read; its layout may have changed.");
+      if (guestPage(answer.body)) {
+        throw HostError('SIGN_IN_REQUIRED', 'F95Zone showed this thread only to members. Sign in to check it.');
+      }
+      throw HostError('FAILED', "F95zone's thread page has no title this plugin can read; its layout may have changed.");
     }
     return read;
   }
@@ -637,13 +694,20 @@ class F95Client {
   Future<Map<String, dynamic>?> fullJson(int id, {int stamp = 0}) async {
     await _spaced();
     final answer = await services.http('$index/full/$id?ts=$stamp');
+    if (answer.status == 429) throw HostError('RATE_LIMITED', 'The F95Zone update index asked to slow down.');
+    if (answer.status != 200 && checkPage(answer.body)) throw HostError('FAILED', indexNotData(answer.body));
     if (answer.status == 400 || answer.status == 403 || answer.status == 404) return null;
     if (answer.status >= 500 || indexDown(answer.body)) throw HostError('FAILED', "F95Checker's index is down.");
+    if (answer.status != 200) throw HostError('FAILED', httpError("F95Checker's index", answer.status));
     // What came back is said plainly when it is not data (Droidtop/tracker#837), never "F95zone sent a page".
     final root = _indexJson(answer.body);
     if (root is! Map) throw HostError('FAILED', indexNotData(answer.body));
     final error = root['INDEX_ERROR']?.toString() ?? '';
     if (error.isNotEmpty) throw HostError('FAILED', "F95Checker's index could not answer. Try again later.");
+    final name = root['name'];
+    if (name is! String || name.trim().isEmpty) {
+      throw HostError('FAILED', "F95Checker's index returned incomplete thread details. Try again later.");
+    }
     return root.cast<String, dynamic>();
   }
 }

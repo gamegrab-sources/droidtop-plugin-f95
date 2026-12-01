@@ -42,6 +42,11 @@ class FakeHost implements Host {
         final name = args['name'] as String;
         files[name] = args['append'] == true ? [...?files[name], ...chunk] : chunk;
         return Reply.ok({'size': files[name]!.length});
+      case 'data move':
+        final bytes = files.remove(args['from']);
+        if (bytes == null) return Reply.error('NOT_FOUND', 'no file');
+        files[args['to'] as String] = bytes;
+        return Reply.ok({'moved': true});
       case 'notify post':
         notified.add([args['title'] as String, args['text'] as String]);
         return Reply.ok({'posted': true});
@@ -106,8 +111,8 @@ void main() {
 
   test('the declared settings row runs the sync on ui.settings, and asks for a sign-in first', () async {
     final reply = await pluginOn(FakeHost()).job('ui.settings', 'syncWatched', {});
-    expect(reply['ok'], isTrue, reason: '$reply');
-    expect((reply['values'] as Map)['message'], 'Sign in to F95zone first');
+    expect(reply['ok'], isFalse, reason: '$reply');
+    expect(reply['error'], 'Sign in to F95zone first');
   });
 
   test('a search is cut the way F95Checker cuts it', () {
@@ -137,6 +142,18 @@ void main() {
     'image_url': 'https://attachments.f95zone.to/2023/10/3018543_f95zone_banner.png',
     'INDEX_ERROR': '',
   };
+  String fixtureMirror(int index) => mirrorLink(index, ThreadDetail.parse(93340, fullAnswer).mirrors[index]);
+
+  test('a mirror token survives reordering but a duplicate cannot take its place', () {
+    final first = Mirror('Windows', 'First host', 'https://f95zone.to/link/one');
+    final chosen = Mirror('Windows', 'Chosen host', 'https://f95zone.to/link/two');
+    final token = mirrorLink(1, chosen);
+    final reordered = ThreadDetail(id: 1, name: 'Game', mirrors: [chosen, first]);
+    expect(mirrorFor(reordered, token), 0);
+
+    final ambiguous = ThreadDetail(id: 1, name: 'Game', mirrors: [chosen, first, chosen]);
+    expect(mirrorFor(ambiguous, token), isNull);
+  });
 
   test("a thread's details are read from F95Checker's index, engine included", () {
     final d = ThreadDetail.parse(93340, fullAnswer);
@@ -351,7 +368,7 @@ void main() {
     host.web['https://api.f95checker.dev/full/93340?ts=0'] = [200, jsonEncode(fullAnswer)];
     final args = {
       'ref': {'id': '93340'},
-      'values': {'mirror': '0'},
+      'values': {'mirror': fixtureMirror(0)},
     };
     expect((await plugin.job('library.sources', 'acquire', args))['ok'], isFalse);
     host.signedIn = true;
@@ -378,13 +395,13 @@ void main() {
     expect(meta['votes'], 310);
     expect(meta['updated'], 1700000000000);
     final entries = itemFacet(reply, 'dl')['entries'] as List;
-    expect(entries.map((d) => (d as Map)['link']), ['0:AKIRABOX', '1:DATANODES']);
+    expect(entries.map((d) => (d as Map)['link']), [fixtureMirror(0), fixtureMirror(1)]);
     expect(entries.first, containsPair('section', 'Win/Linux'));
 
     host.signedIn = true;
     host.web['https://f95zone.to/threads/93340/'] = [200, '<a href="https://datanodes.to/f/2">DATANODES</a>'];
     host.captured = {'url': 'https://dl.datanodes.to/2', 'fileName': 'Eternum-0.9.6-pc.zip', 'session': 'w-2'};
-    final result = await plugin.job('library.updates', 'download', {'source': 'f95zone', 'id': '93340', 'link': '1:DATANODES', 'version': '0.9.5'});
+    final result = await plugin.job('library.updates', 'download', {'source': 'f95zone', 'id': '93340', 'link': fixtureMirror(1), 'version': '0.9.5'});
     expect(result['ok'], isTrue);
     expect(jsonDecode((result['values'] as Map)['download'] as String), host.captured);
     final moved = await plugin.job('library.updates', 'download', {'source': 'f95zone', 'id': '93340', 'link': '1:MEGA'});
@@ -427,10 +444,10 @@ void main() {
     expect(host.signedIn, isFalse, reason: 'the dead session is cleared, so droidtop shows the account signed out');
 
     host.signedIn = true;
-    final result = await plugin.job('library.updates', 'download', {'source': 'f95zone', 'id': '93340', 'link': '1:DATANODES'});
+    final result = await plugin.job('library.updates', 'download', {'source': 'f95zone', 'id': '93340', 'link': fixtureMirror(1)});
     expect(result, {'ok': false, 'error': signInForLinks});
     expect(host.signedIn, isFalse);
-    final signedOut = await plugin.job('library.updates', 'download', {'source': 'f95zone', 'id': '93340', 'link': '1:DATANODES'});
+    final signedOut = await plugin.job('library.updates', 'download', {'source': 'f95zone', 'id': '93340', 'link': fixtureMirror(1)});
     expect(signedOut['error'], signInForLinks, reason: 'never "no link now" for a guest');
   });
 
@@ -444,7 +461,7 @@ void main() {
     final downloads = itemFacet(reply, 'dl')['entries'] as List;
     expect((downloads[1] as Map)['url'], 'https://datanodes.to/f/2');
     expect((downloads[0] as Map).containsKey('url'), isFalse, reason: 'the page has no AKIRABOX link: that mirror stays a token');
-    expect((downloads[0] as Map)['link'], '0:AKIRABOX');
+    expect((downloads[0] as Map)['link'], fixtureMirror(0));
   });
 
   test('a game linked to its thread is that thread for the scraper, no search', () async {
@@ -589,7 +606,7 @@ void main() {
         42: WatchedThread(id: 42, name: 'Pending', changedAt: 2000),
       }).toJson()));
       host.files['context.json'] = original;
-      host.web['https://f95zone.to/watched/threads?page=1'] = [200, '<html data-csrf="token"></html>'];
+      host.web['https://f95zone.to/watched/threads?page=1'] = [200, '<html data-csrf="token"><p>You are not watching any threads.</p></html>'];
       host.web['https://f95zone.to/threads/42/watch'] = [200, response];
       await expectLater(pluginOn(host).syncWatched(), throwsA(isA<HostError>().having((e) => e.code, 'code', 'FAILED')));
       expect(host.files['context.json'], original);
@@ -602,7 +619,7 @@ void main() {
     host.files['context.json'] = utf8.encode(jsonEncode(Context(siteSyncedAt: 1000, watched: {
       42: WatchedThread(id: 42, name: 'Removed on site', changedAt: 100),
     }).toJson()));
-    host.web['https://f95zone.to/watched/threads?page=1'] = [200, '<html data-csrf="token"></html>'];
+    host.web['https://f95zone.to/watched/threads?page=1'] = [200, '<html data-csrf="token"><p>You are not watching any threads.</p></html>'];
     await pluginOn(host).syncWatched();
     final saved = Context.fromJson(jsonDecode(utf8.decode(host.files['context.json']!)));
     expect(saved.watched[42]!.watched, isFalse);

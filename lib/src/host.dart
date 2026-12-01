@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/services.dart';
 
@@ -102,40 +103,74 @@ class Services {
   Future<Map<String, dynamic>> contextCopy(String context) => _data('context', 'copy', {'context': context});
 
   /// The plugin's own file [name] as JSON, or null when there is none.
-  Future<Object?> readJson(String name) async {
+  Future<Object?> readJson(String name, {bool preserveOnError = false}) async {
+    final bytes = <int>[];
+    int? expectedSize;
     try {
-      final bytes = <int>[];
       while (true) {
         final data = await _data('data', 'read', {'name': name, 'offset': bytes.length, 'length': _chunk, 'as': 'base64'});
         final chunk = base64Decode(data['base64']?.toString() ?? '');
+        final eof = data['eof'] == true;
+        if (preserveOnError) {
+          final size = data['size'];
+          final end = bytes.length + chunk.length;
+          if (size is! int || (expectedSize != null && size != expectedSize) ||
+              end > size || eof != (end == size)) {
+            throw const FormatException('Inconsistent data size');
+          }
+          expectedSize = size;
+        }
         bytes.addAll(chunk);
-        if (data['eof'] == true || chunk.isEmpty) break;
+        if (eof) break;
+        if (chunk.isEmpty) throw const FormatException('Incomplete data');
       }
-      if (bytes.isEmpty) return null;
-      return jsonDecode(utf8.decode(bytes));
-    } on HostError {
-      // No such file yet (or unreadable): the plugin starts from nothing, as on its first run.
+      if (bytes.isEmpty && !preserveOnError) return null;
+      final value = jsonDecode(utf8.decode(bytes));
+      if (value == null && preserveOnError) throw const FormatException('Missing data');
+      return value;
+    } on HostError catch (error) {
+      if (preserveOnError && (error.code != 'NOT_FOUND' || bytes.isNotEmpty)) rethrow;
       return null;
     } on FormatException {
+      if (preserveOnError) throw HostError('FAILED', 'Saved watch data could not be read. Try again later.');
       return null;
     }
   }
 
   /// Writes [value] as JSON to the plugin's own file [name], in chunks the data API takes.
-  Future<void> writeJson(String name, Object? value) async {
+  Future<void> writeJson(String name, Object? value, {bool atomic = false}) async {
+    final destination = atomic ? '$name.${Random.secure().nextInt(1 << 32)}.pending' : name;
     final bytes = utf8.encode(jsonEncode(value));
-    var offset = 0;
-    var first = true;
-    do {
-      final end = (offset + _chunk) < bytes.length ? offset + _chunk : bytes.length;
-      await _data('data', 'write', {
-        'name': name,
-        'base64': base64Encode(bytes.sublist(offset, end)),
-        'append': !first,
-      });
-      first = false;
-      offset = end;
-    } while (offset < bytes.length);
+    try {
+      var offset = 0;
+      while (offset < bytes.length) {
+        final end = (offset + _chunk) < bytes.length ? offset + _chunk : bytes.length;
+        final written = await _data('data', 'write', {
+          'name': destination,
+          'base64': base64Encode(bytes.sublist(offset, end)),
+          'append': offset != 0,
+        });
+        if (atomic && written['size'] != end) {
+          throw HostError('FAILED', 'Droidtop did not confirm the full data write.');
+        }
+        offset = end;
+      }
+      if (atomic) {
+        final result = await _data('data', 'move', {'from': destination, 'to': name});
+        if (result['moved'] != true) {
+          throw HostError('FAILED', 'Could not save the plugin data. The previous copy was kept.');
+        }
+      }
+    } on HostError {
+      if (atomic) {
+        try {
+          await _data('data', 'delete', {'name': destination});
+        } on HostError {
+          // Cleanup is best effort; the destination has not changed.
+        }
+      }
+      rethrow;
+    }
   }
 
   Future<void> notify(String title, String text) async {
@@ -172,11 +207,12 @@ class Services {
     }
   }
 
-  /// Opens [url] in droidtop's web view with the session; the download the page starts, or null.
-  Future<Map<String, dynamic>?> openInSession(String url) async {
+  /// Opens [url] in droidtop's web view and reports the download or an explicit expired-link result.
+  Future<({Map<String, dynamic>? download, bool expired})> openInSession(String url) async {
     final data = await _data('web.session', 'open_in_session', {'url': url});
-    if (data['captured'] != true) return null;
-    return (data['download'] as Map?)?.cast<String, dynamic>();
+    final raw = data['download'];
+    final download = data['captured'] == true && raw is Map ? raw.cast<String, dynamic>() : null;
+    return (download: download, expired: data['expired'] == true);
   }
 
   // data.read answers in base64 inside a JSON string, which crosses droidtop's broker as UTF-16: 120 KiB came back
