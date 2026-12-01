@@ -989,7 +989,7 @@ int? mirrorFor(ThreadDetail detail, String link) {
 /// left out.
 Map<int, String> mirrorAddresses(ThreadDetail d, String html) => {
       for (var i = 0; i < d.mirrors.length; i++)
-        if (_mirrorAddress(d, d.mirrors[i], html) case final String url when url.length <= 2048) i: url,
+        if (_mirrorAddress(d, d.mirrors[i], html) case final String url) i: url,
     };
 
 String? _mirrorAddress(ThreadDetail detail, Mirror mirror, String html) {
@@ -997,7 +997,7 @@ String? _mirrorAddress(ThreadDetail detail, Mirror mirror, String html) {
     html, mirror.selector, label: mirror.label, section: mirror.section,
     otherSections: detail.mirrors.map((entry) => entry.section).toSet(),
   );
-  if (address == null) return null;
+  if (address == null || address.length > 2048) return null;
   final uri = Uri.tryParse(address);
   return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty && uri.userInfo.isEmpty ? address : null;
 }
