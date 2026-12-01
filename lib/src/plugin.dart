@@ -54,7 +54,7 @@ class F95Plugin {
   // Each watch-list operation reads and writes the same local context.
   Future<T> _withWatchList<T>(Future<T> Function() operation) {
     final result = _watchListQueue.then((_) => operation());
-    _watchListQueue = result.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    _watchListQueue = result.then<void>((_) {}, onError: (Object _, StackTrace _) {});
     return result;
   }
 
@@ -78,7 +78,7 @@ class F95Plugin {
         case 'library.updates check':
           // A check reads and writes the same history as every other check.
           final check = _updateCheckQueue.then((_) => _check(args));
-          _updateCheckQueue = check.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+          _updateCheckQueue = check.then<void>((_) {}, onError: (Object _, StackTrace _) {});
           return await check;
         case 'library.updates match':
           return await _match(args);
