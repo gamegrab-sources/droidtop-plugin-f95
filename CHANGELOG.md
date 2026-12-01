@@ -3,6 +3,11 @@
 Every working build of `main` is a release (`v<version>-<CI run>`); the
 declared version moves with every change to the plugin's sources.
 
+## 0.8.39
+
+- Show the sign-in or browser check needed for downloads on the F95zone thread page.
+- Refresh pages with unresolved mirrors sooner so newly available links appear.
+
 ## 0.8.38
 
 - Skip invalid thread IDs during update checks.

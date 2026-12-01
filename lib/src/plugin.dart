@@ -351,6 +351,12 @@ class F95Plugin {
     // record and opens it itself in its web view; nothing is fetched again to download (droidtop Droidtop/tracker#599).
     Map<int, String> addresses = const {};
     final signIn = detail.mirrors.isEmpty ? false : await _signInStatus();
+    String? downloadStatus;
+    if (detail.mirrors.isNotEmpty && signIn != true) {
+      downloadStatus = signIn == false
+          ? signInForLinks
+          : 'Could not check the account. Open F95zone settings and check your sign-in.';
+    }
     if (signIn == true) {
       try {
         final page = await services.http(detail.url, session: true);
@@ -359,6 +365,9 @@ class F95Plugin {
           // F95zone no longer honours the session droidtop keeps: say so by clearing it, so droidtop shows the account
           // signed out and offers its sign-in, instead of links that cannot be had (droidtop Droidtop/tracker#599).
           await _endSession();
+          downloadStatus = signInForLinks;
+        } else if (browserCheck) {
+          downloadStatus = 'Open the thread in Droidtop’s browser and complete the browser check before downloading.';
         } else if (page.status == 200 && !browserCheck) {
           addresses = mirrorAddresses(detail, page.body);
         }
@@ -378,8 +387,15 @@ class F95Plugin {
     } on HostError {
       // The game page still works when the plugin cannot establish its watch state.
     }
-    final item = itemPageOf(detail, addresses: addresses, watched: watched, watchPending: watchPending, watchUnavailable: watched == null);
-    final mirrorLookupIncomplete = signIn == null || (signIn == true && addresses.length < detail.mirrors.length);
+    final item = itemPageOf(
+      detail,
+      addresses: addresses,
+      downloadStatus: downloadStatus,
+      watched: watched,
+      watchPending: watchPending,
+      watchUnavailable: watched == null,
+    );
+    final mirrorLookupIncomplete = addresses.length < detail.mirrors.length;
     if (watched == null || watchPending || mirrorLookupIncomplete) item['ttl'] = 60;
     return Reply.ok({'items': [item]});
   }
@@ -998,6 +1014,7 @@ const Map<String, String> metadataStatus = {
 Map<String, dynamic> itemPageOf(
   ThreadDetail d, {
   Map<int, String> addresses = const {},
+  String? downloadStatus,
   bool? watched,
   bool watchPending = false,
   bool watchUnavailable = false,
@@ -1024,6 +1041,8 @@ Map<String, dynamic> itemPageOf(
           {'id': 'about', 'kind': 'description', 'v': 1, 'overview': ?d.description, 'changelog': ?d.changelog},
         if (d.image case final String image when image.startsWith('https://'))
           {'id': 'cover', 'kind': 'image', 'v': 1, 'role': 'cover', 'url': image, 'alt': d.name},
+        if (downloadStatus != null)
+          {'id': 'dl-status', 'kind': 'info', 'v': 1, 'label': 'Downloads', 'sub': downloadStatus},
         if (d.mirrors.isNotEmpty)
           {
             'id': 'dl',
