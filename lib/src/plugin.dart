@@ -223,6 +223,7 @@ class F95Plugin {
     }
     final answers = <Map<String, dynamic>>[];
     final news = <String>[];
+    HostError? threadFailure;
     for (final id in ids) {
       final last = state.checks[id];
       final previous = last?.version;
@@ -250,7 +251,14 @@ class F95Plugin {
         }
       }
       if (!useIndex) {
-        final page = await f95.fromPage(id);
+        final ({String name, String? version})? page;
+        try {
+          page = await f95.fromPage(id);
+        } on HostError catch (error) {
+          if (error.code != 'FAILED') rethrow;
+          threadFailure ??= error;
+          continue;
+        }
         if (page == null) {
           answers.add({'id': '$id', 'gone': true});
           continue;
@@ -268,6 +276,7 @@ class F95Plugin {
       }
       answers.add({'id': '$id', 'version': version, 'url': threadUrl(id)});
     }
+    if (answers.isEmpty && threadFailure != null) throw threadFailure;
     await services.writeJson(_stateFile, state.toJson(), atomic: true);
     if (news.isNotEmpty) {
       await services.notify(

@@ -3,6 +3,10 @@
 Every working build of `main` is a release (`v<version>-<CI run>`); the
 declared version moves with every change to the plugin's sources.
 
+## 0.8.46
+
+- Keep results from readable threads when another F95Zone thread fails to load during a batch update check.
+
 ## 0.8.45
 
 - Stop update checks when the F95Zone site or update index rate-limits requests, including when it returns a browser-check page.
