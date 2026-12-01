@@ -634,7 +634,13 @@ class F95Plugin {
   /// `ui.facets` `get`: the plugin's settings page (droidtop docs/plugin-api.md 1.10); no other target is declared.
   Future<Map<String, dynamic>> _facets(String target) async {
     if (target != settingsTarget) return {'facets': <Map<String, dynamic>>[]};
-    final signedIn = await _signInStatus();
+    bool? signedIn;
+    var sessionDenied = false;
+    try {
+      signedIn = await services.signedIn();
+    } on HostError catch (error) {
+      sessionDenied = error.code == 'PERMISSION_DENIED';
+    }
     Context? context;
     try {
       context = await _readWatchContext();
@@ -643,6 +649,7 @@ class F95Plugin {
     }
     return settingsFacets(
       signedIn: signedIn,
+      sessionDenied: sessionDenied,
       watched: context?.active.length,
       syncedAt: context?.siteSyncedAt ?? 0,
       pending: context == null ? 0 : context.watched.values.where(context.needsWatchSync).length,
@@ -1200,10 +1207,11 @@ Map<String, dynamic> settingsFacets({
   required bool? signedIn,
   required int? watched,
   required int syncedAt,
+  bool sessionDenied = false,
   int pending = 0,
 }) => {
       'facets': [
-        if (signedIn != false)
+        if (!sessionDenied && signedIn != false)
           {
             'id': 'sync',
             'kind': 'action',
@@ -1227,7 +1235,9 @@ Map<String, dynamic> settingsFacets({
             'targets': [settingsTarget],
             'label': 'Watch list',
             if (watched != null) 'value': '$watched threads',
-            'sub': watched == null
+            'sub': sessionDenied
+                ? 'Allow sign-in access in F95zone Permissions to sync the watch list.'
+                : watched == null
                 ? 'Could not read the saved watch list.'
                 : pending > 0
                 ? '$pending waiting to sync. Sign in to F95Zone to send them.'
