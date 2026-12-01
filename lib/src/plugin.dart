@@ -510,6 +510,7 @@ class F95Plugin {
             'ids': {'thread': '$linked'},
             'confidence': 1.0,
             if (detail?.name case final String name) 'title': name,
+            if (detail?.developer case final String developer) 'developer': developer,
           },
         ],
       });
