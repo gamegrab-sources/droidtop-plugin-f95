@@ -991,12 +991,12 @@ String? _mirrorAddress(ThreadDetail detail, Mirror mirror, String html) {
 /// (droidtop docs/plugin-api.md 1.10, the download bundle's `systems`; Droidtop/tracker#617). Empty for a heading that
 /// names none ("Extras"), which droidtop shows with every system.
 List<String> systemsOf(String heading) {
-  final spaced = heading.replaceAll(RegExp(r'[/\-&,+|]'), ' ');
+  final spaced = heading.replaceAll(RegExp(r'[/_\-&,+|]'), ' ');
   bool names(String pattern) => RegExp(pattern, caseSensitive: false).hasMatch(spaced);
   return [
-    if (names(r'\b(win(dows|32|64)?|pc)\b')) 'windows',
+    if (names(r'\b(win(?:dows)?(?:32|64)?|pc)\b')) 'windows',
     if (names(r'\blinux\b')) 'linux',
-    if (names(r'\b(mac(os)?|osx|apple)\b')) 'mac',
+    if (names(r'\b(mac(os)?|os\s*x|apple)\b')) 'mac',
     if (names(r'\b(android|apk)\b')) 'android',
   ];
 }
