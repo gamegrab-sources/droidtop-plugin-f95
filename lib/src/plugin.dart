@@ -490,7 +490,7 @@ class F95Plugin {
         'ok': false,
         'error': opened.expired
             ? 'That link expired. Reopen the thread and choose a current mirror.'
-            : 'The browser returned without a file. Open the mirror again and start the download before closing it.',
+            : 'No download was captured. Retry the mirror, or choose another one from the thread.',
       };
     }
     final title = detail.name ?? 'F95zone thread $id';
