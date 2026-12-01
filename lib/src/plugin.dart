@@ -525,14 +525,22 @@ class F95Plugin {
       if (key.isNotEmpty) queries.putIfAbsent(key, () => query);
     }
     final found = <int, String>{};
+    var complete = true;
     for (final entry in queries.entries) {
-      for (final t in await _scrapeSearch(entry.key, entry.value)) {
-        if (nameKey(t.key) == entry.key) found.putIfAbsent(t.value, () => t.key);
+      try {
+        for (final t in await _scrapeSearch(entry.key, entry.value)) {
+          if (nameKey(t.key) == entry.key) found.putIfAbsent(t.value, () => t.key);
+        }
+      } on FormatException {
+        // A manual picker can still offer known matches. An automatic match
+        // needs both searches before it can decide the result is unique.
+        if (!choosing || found.isEmpty) rethrow;
+        complete = false;
       }
     }
     return Reply.ok({
       'candidates': [
-        for (final t in found.entries) {'ids': {'thread': '${t.key}'}, 'confidence': found.length == 1 ? 0.95 : 0.6, 'title': t.value},
+        for (final t in found.entries) {'ids': {'thread': '${t.key}'}, 'confidence': complete && found.length == 1 ? 0.95 : 0.6, 'title': t.value},
       ],
     });
   }
