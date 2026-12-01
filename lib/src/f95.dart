@@ -57,6 +57,7 @@ class ThreadDetail {
 
   final int id;
   final String? name;
+  String get displayName => name ?? 'F95zone thread $id (name unavailable)';
   final String? version;
   final String? developer;
   final String? engine;

@@ -1028,7 +1028,7 @@ Map<String, dynamic> itemPageOf(
           'id': 'meta',
           'kind': 'metadata',
           'v': 1,
-          'title': d.name,
+          'title': d.displayName,
           'version': ?d.version,
           'developer': ?d.developer,
           'engine': ?d.engine,
@@ -1041,7 +1041,7 @@ Map<String, dynamic> itemPageOf(
         if (d.description != null || d.changelog != null)
           {'id': 'about', 'kind': 'description', 'v': 1, 'overview': ?d.description, 'changelog': ?d.changelog},
         if (d.image case final String image when image.startsWith('https://'))
-          {'id': 'cover', 'kind': 'image', 'v': 1, 'role': 'cover', 'url': image, 'alt': d.name},
+          {'id': 'cover', 'kind': 'image', 'v': 1, 'role': 'cover', 'url': image, 'alt': d.displayName},
         if (downloadStatus != null)
           {'id': 'dl-status', 'kind': 'info', 'v': 1, 'label': 'Downloads', 'sub': downloadStatus},
         if (d.mirrors.isNotEmpty)
@@ -1127,7 +1127,7 @@ Map<String, dynamic> detailView(ThreadDetail d, {required bool? signedIn}) {
       if (mirrorLink(i, d.mirrors[i]) case final link when link.length <= _maxMirrorLinkLength)
         {'value': link, 'label': '${d.mirrors[i].section} · ${d.mirrors[i].label}'},
   ];
-  return _view(d.name, [
+  return _view(d.displayName, [
     if (d.version != null) {'type': 'info', 'id': 'version', 'title': 'Version', 'value': d.version},
     if (d.developer != null) {'type': 'info', 'id': 'developer', 'title': 'Developer', 'value': d.developer},
     if (d.engine != null) {'type': 'info', 'id': 'engine', 'title': 'Engine', 'value': d.engine},
@@ -1166,7 +1166,7 @@ Map<String, dynamic> detailView(ThreadDetail d, {required bool? signedIn}) {
         'action': {
           'kind': 'job',
           'op': 'acquire',
-          'title': 'Download ${d.name}',
+          'title': 'Download ${d.displayName}',
           'args': {
             'ref': {'id': '${d.id}'},
           },
