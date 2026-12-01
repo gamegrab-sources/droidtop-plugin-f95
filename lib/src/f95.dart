@@ -655,8 +655,8 @@ class F95Client {
   Future<Map<int, int>?> _fast(List<int> batch) async {
     await _spaced();
     final answer = await services.http('$index/fast?ids=${batch.join(',')}');
-    if (answer.status != 200 && checkPage(answer.body)) throw HostError('FAILED', indexNotData(answer.body));
     if (answer.status == 429) throw HostError('RATE_LIMITED', 'The F95Zone update index asked to slow down.');
+    if (answer.status != 200 && checkPage(answer.body)) throw HostError('FAILED', indexNotData(answer.body));
     if (answer.status >= 500 || indexDown(answer.body)) throw HostError('FAILED', "F95Checker's index is down.");
     if (answer.status == 400) return null;
     if (answer.status != 200) throw HostError('FAILED', httpError("F95Checker's index", answer.status));
@@ -669,10 +669,10 @@ class F95Client {
   Future<({String name, String? version})?> fromPage(int id) async {
     await _spaced();
     final answer = await services.http(threadUrl(id), session: true);
+    if (answer.status == 429) throw HostError('RATE_LIMITED', 'F95zone asked to slow down.');
     if (checkPage(answer.body)) throw HostError('BROWSER_CHECK_REQUIRED', 'F95zone showed a browser check.');
     if (answer.status == 404) return null;
     if (answer.status == 401) throw HostError('SIGN_IN_REQUIRED', 'Sign in to F95Zone to check this thread.');
-    if (answer.status == 429) throw HostError('RATE_LIMITED', 'F95zone asked to slow down.');
     if (answer.status >= 400) throw HostError('FAILED', httpError('F95zone', answer.status));
     final read = parseThreadTitle(answer.body);
     if (read == null) {
@@ -694,8 +694,8 @@ class F95Client {
   Future<Map<String, dynamic>?> fullJson(int id, {int stamp = 0}) async {
     await _spaced();
     final answer = await services.http('$index/full/$id?ts=$stamp');
-    if (answer.status != 200 && checkPage(answer.body)) throw HostError('FAILED', indexNotData(answer.body));
     if (answer.status == 429) throw HostError('RATE_LIMITED', 'The F95Zone update index asked to slow down.');
+    if (answer.status != 200 && checkPage(answer.body)) throw HostError('FAILED', indexNotData(answer.body));
     if (answer.status == 400 || answer.status == 403 || answer.status == 404) return null;
     if (answer.status >= 500 || indexDown(answer.body)) throw HostError('FAILED', "F95Checker's index is down.");
     if (answer.status != 200) throw HostError('FAILED', httpError("F95Checker's index", answer.status));

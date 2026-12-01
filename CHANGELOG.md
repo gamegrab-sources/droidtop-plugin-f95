@@ -3,6 +3,10 @@
 Every working build of `main` is a release (`v<version>-<CI run>`); the
 declared version moves with every change to the plugin's sources.
 
+## 0.8.45
+
+- Stop update checks when the F95Zone site or update index rate-limits requests, including when it returns a browser-check page.
+
 ## 0.8.44
 
 - Reject malformed or oversized download choices before contacting F95Zone.
