@@ -3,6 +3,10 @@
 Every working build of `main` is a release (`v<version>-<CI run>`); the
 declared version moves with every change to the plugin's sources.
 
+## 0.8.43
+
+- Parse the starter post once when loading a thread’s download mirrors.
+
 ## 0.8.42
 
 - Ignore malformed download mirror positions instead of opening another link.

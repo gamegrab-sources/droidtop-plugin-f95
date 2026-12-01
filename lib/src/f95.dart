@@ -413,47 +413,63 @@ String? resolveMirror(String html, String selector, {
   String section = '',
   Iterable<String> otherSections = const [],
 }) {
-  final given = selector.trim();
-  if (given.startsWith('https://f95zone.to/')) return given;
-  final match = RegExp(r"""^//a\[starts-with\(@href,\s*['"]([^'"]+)['"]\)\](?:\[(\d+)\])?$""").firstMatch(given);
-  if (match == null) return null;
-  final prefix = match.group(1)!;
-  final index = int.tryParse(match.group(2) ?? '1');
-  if (index == null || index < 1) return null;
-  final post = starterPost(html);
-  final links = [
-    for (final a in _anchors.allMatches(post))
-      if (_unescape(a.group(1)!) case final url when url.startsWith(prefix)) (url: url, text: _text(a.group(2)!), at: a.start),
+  return MirrorResolver(html).resolve(selector, label: label, section: section, otherSections: otherSections);
+}
+
+/// Reads the starter post once when resolving several mirrors from one page.
+class MirrorResolver {
+  MirrorResolver(this._html);
+
+  final String _html;
+  late final String _post = starterPost(_html);
+  late final _links = [
+    for (final anchor in _anchors.allMatches(_post))
+      (url: _unescape(anchor.group(1)!), text: _text(anchor.group(2)!), at: anchor.start),
   ];
-  if (links.isEmpty) return null;
-  final nth = index <= links.length ? links[index - 1] : null;
-  final wanted = _key(label);
-  final textRuns = [
-    for (final token in RegExp(r'<[^>]*>|[^<]+').allMatches(post))
+  late final _textRuns = [
+    for (final token in RegExp(r'<[^>]*>|[^<]+').allMatches(_post))
       if (!token.group(0)!.startsWith('<'))
         (at: token.start, text: _unescape(token.group(0)!).trim().toLowerCase()),
   ];
-  int headingAt(String name, {int after = -1}) {
-    if (name.isEmpty) return -1;
-    for (final run in textRuns) {
-      if (run.at > after && (run.text == name || run.text.startsWith('$name:'))) return run.at;
+
+  String? resolve(String selector, {
+    String label = '',
+    String section = '',
+    Iterable<String> otherSections = const [],
+  }) {
+    final given = selector.trim();
+    if (given.startsWith('https://f95zone.to/')) return given;
+    final match = RegExp(r"""^//a\[starts-with\(@href,\s*['"]([^'"]+)['"]\)\](?:\[(\d+)\])?$""").firstMatch(given);
+    if (match == null) return null;
+    final prefix = match.group(1)!;
+    final index = int.tryParse(match.group(2) ?? '1');
+    if (index == null || index < 1) return null;
+    final links = _links.where((link) => link.url.startsWith(prefix)).toList();
+    if (links.isEmpty) return null;
+    final nth = index <= links.length ? links[index - 1] : null;
+    final wanted = _key(label);
+    int headingAt(String name, {int after = -1}) {
+      if (name.isEmpty) return -1;
+      for (final run in _textRuns) {
+        if (run.at > after && (run.text == name || run.text.startsWith('$name:'))) return run.at;
+      }
+      return -1;
     }
-    return -1;
-  }
-  final sectionText = section.trim().toLowerCase();
-  final heading = headingAt(sectionText);
-  var end = post.length;
-  if (heading >= 0) {
-    for (final other in otherSections) {
-      final name = other.trim().toLowerCase();
-      if (name.isEmpty() || name == sectionText) continue;
-      final next = headingAt(name, after: heading);
-      if (next >= 0 && next < end) end = next;
+    final sectionText = section.trim().toLowerCase();
+    final heading = headingAt(sectionText);
+    var end = _post.length;
+    if (heading >= 0) {
+      for (final other in otherSections) {
+        final name = other.trim().toLowerCase();
+        if (name.isEmpty() || name == sectionText) continue;
+        final next = headingAt(name, after: heading);
+        if (next >= 0 && next < end) end = next;
+      }
     }
+    final candidates = links.where((l) => l.at > heading && l.at < end && (wanted.isEmpty || _key(l.text) == wanted)).toList();
+    if (nth != null && candidates.contains(nth)) return nth.url;
+    return candidates.length == 1 ? candidates.single.url : null;
   }
-  final candidates = links.where((l) => l.at > heading && l.at < end && (wanted.isEmpty || _key(l.text) == wanted)).toList();
-  if (nth != null && candidates.contains(nth)) return nth.url;
-  return candidates.length == 1 ? candidates.single.url : null;
 }
 
 /// The thread's first post in [html] (XenForo marks it `message-threadStarterPost`), up to the next post; the whole

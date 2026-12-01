@@ -463,7 +463,7 @@ class F95Plugin {
     if (page.status != 200) {
       return {'ok': false, 'error': httpError('F95zone', page.status)};
     }
-    final link = _mirrorAddress(detail, mirror, page.body);
+    final link = _mirrorAddress(MirrorResolver(page.body), mirror, detail.mirrors.map((entry) => entry.section).toSet());
     if (link == null) {
       return {'ok': false, 'error': 'The selected mirror is unavailable. Open the thread to choose a current mirror.'};
     }
@@ -1007,15 +1007,18 @@ int? mirrorFor(ThreadDetail detail, String link) {
 
 /// Each mirror's https address on the thread page [html], by the mirror's place; a mirror the page has no link for is
 /// left out.
-Map<int, String> mirrorAddresses(ThreadDetail d, String html) => {
-      for (var i = 0; i < d.mirrors.length; i++)
-        if (_mirrorAddress(d, d.mirrors[i], html) case final String url) i: url,
-    };
+Map<int, String> mirrorAddresses(ThreadDetail detail, String html) {
+  final resolver = MirrorResolver(html);
+  final sections = detail.mirrors.map((mirror) => mirror.section).toSet();
+  return {
+    for (var i = 0; i < detail.mirrors.length; i++)
+      if (_mirrorAddress(resolver, detail.mirrors[i], sections) case final String url) i: url,
+  };
+}
 
-String? _mirrorAddress(ThreadDetail detail, Mirror mirror, String html) {
-  final address = resolveMirror(
-    html, mirror.selector, label: mirror.label, section: mirror.section,
-    otherSections: detail.mirrors.map((entry) => entry.section).toSet(),
+String? _mirrorAddress(MirrorResolver resolver, Mirror mirror, Set<String> sections) {
+  final address = resolver.resolve(
+    mirror.selector, label: mirror.label, section: mirror.section, otherSections: sections,
   );
   if (address == null || address.length > 2048) return null;
   final uri = Uri.tryParse(address);
