@@ -459,7 +459,10 @@ class MirrorResolver {
     final heading = headingAt(sectionText);
     var end = _post.length;
     if (heading >= 0) {
-      for (final other in otherSections) {
+      for (final other in [
+        ...otherSections,
+        'Win', 'Windows', 'Linux', 'Mac', 'macOS', 'Android',
+      ]) {
         final name = other.trim().toLowerCase();
         if (name.isEmpty || name == sectionText) continue;
         final next = headingAt(name, after: heading);
