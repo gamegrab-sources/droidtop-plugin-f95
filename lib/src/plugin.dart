@@ -1051,9 +1051,8 @@ Set<String> _mirrorSectionHeadings(ThreadDetail detail) => {
     if (mirror.hasSectionHeading) mirror.section,
 };
 
-String _mirrorSectionLabel(ThreadDetail detail, Mirror mirror) {
-  if (!mirror.hasSectionHeading &&
-      detail.mirrors.any((entry) => entry.hasSectionHeading && entry.section == mirror.section)) {
+String _mirrorSectionLabel(Set<String> headings, Mirror mirror) {
+  if (!mirror.hasSectionHeading && headings.contains(mirror.section)) {
     return 'Unlabeled downloads';
   }
   return mirror.section;
@@ -1086,7 +1085,9 @@ Map<String, dynamic> itemPageOf(
   bool? watched,
   bool watchPending = false,
   bool watchUnavailable = false,
-}) => {
+}) {
+  final headings = _mirrorSectionHeadings(d);
+  return {
       'source': 'f95zone',
       'id': '${d.id}',
       'ttl': 86400,
@@ -1121,7 +1122,7 @@ Map<String, dynamic> itemPageOf(
                 if (mirrorLink(i, d.mirrors[i]) case final link
                     when link.length <= _maxMirrorLinkLength || addresses.containsKey(i))
                   {
-                  'section': _mirrorSectionLabel(d, d.mirrors[i]),
+                  'section': _mirrorSectionLabel(headings, d.mirrors[i]),
                   'host': d.mirrors[i].label,
                   'label': d.mirrors[i].label,
                   if (link.length <= _maxMirrorLinkLength) 'link': link,
@@ -1161,7 +1162,8 @@ Map<String, dynamic> itemPageOf(
             },
           },
       ],
-    };
+  };
+}
 
 /// `library.sources` `form`: one search field.
 Map<String, dynamic> searchForm() => _view('Search F95zone', [
@@ -1189,10 +1191,11 @@ Map<String, dynamic> searchResult(ThreadSummary t) => {
 /// `library.sources` `detail`: what the thread is, a picker over its
 /// mirrors, and the one Download job.
 Map<String, dynamic> detailView(ThreadDetail d, {required bool? signedIn}) {
+  final headings = _mirrorSectionHeadings(d);
   final options = [
     for (var i = 0; i < d.mirrors.length; i++)
       if (mirrorLink(i, d.mirrors[i]) case final link when link.length <= _maxMirrorLinkLength)
-        {'value': link, 'label': '${_mirrorSectionLabel(d, d.mirrors[i])} · ${d.mirrors[i].label}'},
+        {'value': link, 'label': '${_mirrorSectionLabel(headings, d.mirrors[i])} · ${d.mirrors[i].label}'},
   ];
   return _view(d.displayName, [
     if (d.version != null) {'type': 'info', 'id': 'version', 'title': 'Version', 'value': d.version},
