@@ -1,7 +1,8 @@
 # Changelog
 
-Every working build of `main` is a release (`v<version>-<CI run>`); the
-declared version moves with every change to the plugin's sources.
+Successful push builds on `stable` publish a signed release
+(`v<version>-<CI run>`) when signing is configured. The declared version
+moves with changes to the plugin’s sources.
 
 ## 0.8.52
 

@@ -41,14 +41,14 @@ master, and the plugin installs from the catalog as unofficial.
 
 ## Building
 
-CI builds every push (`.github/workflows/build.yml`): `flutter analyze`,
-`flutter test`, and `droidtop_plugin/build.sh`, which scaffolds the Android
-host project with `flutter create`, builds `libapp.so` for arm64-v8a and
-x86_64, and writes the unsigned manifest and payload. On `main` it signs with
-the repository secrets `PLUGIN_SIGNING_KEY` and `PLUGIN_SIGNING_CERT` (set by
-droidtop's `plugin-key-provision official` against the gamegrab-sources
-master seed) and publishes a release. Flutter
-must be 3.47.5, the engine droidtop pins.
+GitHub Actions runs `flutter analyze` and `flutter test` on pushes to
+`unstable`, `testing`, and `stable`. The bundle step uses
+`droidtop_plugin/build.sh` to scaffold the Android host project, build
+`libapp.so` for arm64-v8a and x86_64, and upload the unsigned manifest and
+payload. A successful push build on `stable` signs and publishes a release
+when `PLUGIN_SIGNING_KEY` and `PLUGIN_SIGNING_CERT` are configured through
+Droidtop’s plugin key provisioning. The workflow skips `develop` and pins
+Flutter 3.47.5.
 
 ## Licence
 
