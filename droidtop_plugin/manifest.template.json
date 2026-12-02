@@ -96,7 +96,7 @@
       "expiredText": [
         "link has expired"
       ],
-      "reason": "Lets you sign in to F95zone in droidtop's browser view, to see download links and sync your watch list"
+      "reason": "Lets you sign in and open F95Zone threads in Droidtop’s browser to choose downloads and sync your watch list"
     },
     {
       "id": "notify.post",
