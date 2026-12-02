@@ -83,7 +83,7 @@ class ThreadDetail {
     final mirrors = <Mirror>[];
     for (final section in decodeList(root['downloads'])) {
       if (section is! List || section.isEmpty) continue;
-      final heading = section.first?.toString();
+      final heading = _blankToNull(section.first?.toString());
       final name = heading ?? 'Downloads';
       final links = section.length > 1 && section[1] is List ? section[1] as List : const [];
       for (final link in links) {
