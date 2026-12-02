@@ -3,6 +3,10 @@
 Every working build of `main` is a release (`v<version>-<CI run>`); the
 declared version moves with every change to the plugin's sources.
 
+## 0.8.51
+
+- Keep metadata matches already found when a later F95zone lookup fails.
+
 ## 0.8.50
 
 - Match platform download headings when the index and F95zone use different spellings.

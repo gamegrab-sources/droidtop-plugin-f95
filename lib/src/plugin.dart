@@ -538,7 +538,7 @@ class F95Plugin {
       if (key.isNotEmpty) queries.putIfAbsent(key, () => query);
     }
     final found = <int, String>{};
-    FormatException? searchFailure;
+    Object? searchFailure;
     for (final entry in queries.entries) {
       try {
         for (final t in await _scrapeSearch(entry.key, entry.value)) {
@@ -549,6 +549,12 @@ class F95Plugin {
         // An automatic match needs every query before it can decide uniqueness.
         if (!choosing) rethrow;
         searchFailure ??= error;
+      } on HostError catch (error) {
+        if (!choosing || found.isEmpty) rethrow;
+        // Keep matches already found. A host refusal can also apply to
+        // subsequent queries, so stop rather than issuing another request.
+        searchFailure = error;
+        break;
       }
     }
     if (found.isEmpty && searchFailure != null) throw searchFailure;
