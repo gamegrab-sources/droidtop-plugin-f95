@@ -376,14 +376,19 @@ class F95Plugin {
           await _endSession();
           downloadStatus = signInForLinks;
         } else if (browserCheck) {
-          downloadStatus = 'Open the thread in Droidtop’s browser and complete the browser check before downloading.';
+          downloadStatus = browserCheckForDownloads;
         } else if (page.status == 429) {
-          downloadStatus = 'F95Zone asked to slow down. Try downloading again later.';
+          downloadStatus = rateLimitedForDownloads;
         } else if (page.status == 200) {
           addresses = mirrorAddresses(detail, page.body);
         }
-      } on HostError {
-        // The page could not be read: the record keeps the mirrors as tokens for the download job.
+      } on HostError catch (error) {
+        // The broker can report the same conditions without returning the page.
+        downloadStatus = switch (error.code) {
+          'BROWSER_CHECK_REQUIRED' => browserCheckForDownloads,
+          'RATE_LIMITED' => rateLimitedForDownloads,
+          _ => downloadStatus,
+        };
       }
     }
     // Contract 3's item.page bundles only, which droidtop draws through its guards (Droidtop/tracker#602), with the
@@ -1007,6 +1012,8 @@ Map<String, dynamic> _view(String title, List<Map<String, dynamic>> items, {Stri
 
 /// What a download needs from a person F95zone does not know as a member: download links are for members only.
 const signInForLinks = 'Sign in to F95zone to get download links';
+const browserCheckForDownloads = 'Open the thread in Droidtop’s browser and complete the browser check before downloading.';
+const rateLimitedForDownloads = 'F95Zone asked to slow down. Try downloading again later.';
 
 /// A download choice identifies its section, label and selector as well as its position.
 String mirrorLink(int index, Mirror mirror) =>
