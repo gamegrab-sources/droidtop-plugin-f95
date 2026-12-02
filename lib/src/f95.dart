@@ -457,39 +457,33 @@ class MirrorResolver {
     if (links.isEmpty) return null;
     final nth = index <= links.length ? links[index - 1] : null;
     final wanted = _key(label);
-    int headingAt(String name, {int after = -1}) {
-      if (name.isEmpty) return -1;
-      final platform = _platformHeadingKey(name);
-      for (final run in _textRuns) {
-        if (run.at <= after) continue;
-        if (run.text == name || run.text.startsWith('$name:') ||
-            (platform != null && run.platformKey == platform)) return run.at;
-      }
-      return -1;
-    }
     final sectionText = section.trim().toLowerCase();
-    final heading = headingAt(sectionText);
-    if (sectionText.isNotEmpty && heading < 0) return null;
-    var end = _post.length;
-    if (heading >= 0) {
-      final currentPlatform = _platformHeadingKey(sectionText);
-      for (final run in _textRuns) {
-        if (run.at > heading && run.platformKey != null && run.platformKey != currentPlatform) {
-          end = run.at;
-          break;
+    final currentPlatform = _platformHeadingKey(sectionText);
+    final headingNames = {
+      sectionText,
+      ...otherSections.map((name) => name.trim().toLowerCase()),
+    }..remove('');
+    final boundaries = [
+      for (final run in _textRuns)
+        if (run.platformKey != null ||
+            headingNames.any((name) => run.text == name || run.text.startsWith('$name:')))
+          run,
+    ];
+    final ranges = <(int, int)>[];
+    if (sectionText.isEmpty) {
+      ranges.add((-1, _post.length));
+    } else {
+      for (var i = 0; i < boundaries.length; i++) {
+        final run = boundaries[i];
+        if (run.text == sectionText || run.text.startsWith('$sectionText:') ||
+            (currentPlatform != null && run.platformKey == currentPlatform)) {
+          ranges.add((run.at, i + 1 < boundaries.length ? boundaries[i + 1].at : _post.length));
         }
       }
-      for (final other in [
-        ...otherSections,
-        'Windows', 'Linux', 'Mac', 'Android',
-      ]) {
-        final name = other.trim().toLowerCase();
-        if (name.isEmpty || name == sectionText) continue;
-        final next = headingAt(name, after: heading);
-        if (next >= 0 && next < end) end = next;
-      }
     }
-    final candidates = links.where((l) => l.at > heading && l.at < end && (wanted.isEmpty || _key(l.text) == wanted)).toList();
+    final candidates = links.where((link) =>
+        ranges.any((range) => link.at > range.$1 && link.at < range.$2) &&
+        (wanted.isEmpty || _key(link.text) == wanted)).toList();
     if (nth != null && candidates.contains(nth)) return nth.url;
     return candidates.length == 1 ? candidates.single.url : null;
   }
