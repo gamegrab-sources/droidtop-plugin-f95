@@ -1235,7 +1235,7 @@ Map<String, dynamic> detailView(ThreadDetail d, {required bool? signedIn}) {
         'title': 'Sign in to F95zone',
         'action': {'kind': 'job', 'op': 'signIn', 'title': 'Sign in to F95zone'},
       }
-    else if (options.isEmpty) ...[
+    else if (options.isEmpty)
       {
         'type': 'info',
         'id': 'none',
@@ -1243,19 +1243,7 @@ Map<String, dynamic> detailView(ThreadDetail d, {required bool? signedIn}) {
         'subtitle': d.mirrors.isEmpty
             ? 'Open the thread to see the links it lists.'
             : 'These links are too long for the download picker. Open the thread to choose a mirror.',
-      },
-      {
-        'type': 'button',
-        'id': 'open-thread',
-        'title': 'Open thread',
-        'action': {
-          'kind': 'job',
-          'op': 'acquire',
-          'title': 'Open F95Zone thread',
-          'args': {'ref': {'id': '${d.id}'}, 'openThread': true},
-        },
-      },
-    ]
+      }
     else ...[
       {'type': 'choice', 'id': 'mirror', 'title': 'Download from', 'options': options, 'value': options.first['value']},
       {
@@ -1272,6 +1260,18 @@ Map<String, dynamic> detailView(ThreadDetail d, {required bool? signedIn}) {
         },
       },
     ],
+    if (signedIn == true)
+      {
+        'type': 'button',
+        'id': 'open-thread',
+        'title': 'Open thread',
+        'action': {
+          'kind': 'job',
+          'op': 'acquire',
+          'title': 'Open F95Zone thread',
+          'args': {'ref': {'id': '${d.id}'}, 'openThread': true},
+        },
+      },
   ]);
 }
 
