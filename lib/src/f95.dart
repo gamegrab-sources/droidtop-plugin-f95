@@ -464,6 +464,7 @@ class MirrorResolver {
     }
     final sectionText = section.trim().toLowerCase();
     final heading = headingAt(sectionText);
+    if (sectionText.isNotEmpty && heading < 0) return null;
     var end = _post.length;
     if (heading >= 0) {
       final currentPlatform = _platformHeadingKey(sectionText);
