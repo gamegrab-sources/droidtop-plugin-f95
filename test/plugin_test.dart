@@ -416,6 +416,29 @@ void main() {
     expect((result['values'] as Map)['engine'], 'renpy', reason: "F95Checker's type 14 is Ren'Py");
   });
 
+  test('opening a thread uses acquisition to hand captured downloads to Droidtop', () async {
+    final host = FakeHost()..signedIn = true;
+    final plugin = pluginOn(host);
+    final detail = ThreadDetail(id: 93340, name: 'Game');
+    final view = detailView(detail, signedIn: true);
+    final section = (view['sections'] as List).single as Map;
+    final item = (section['items'] as List).cast<Map>().singleWhere((item) => item['id'] == 'open-thread');
+    final action = item['action'] as Map;
+    expect(action['op'], 'acquire');
+    final args = (action['args'] as Map).cast<String, dynamic>();
+    expect(args['ref'], {'id': '93340'});
+    expect(args['openThread'], isTrue);
+
+    final closed = await plugin.job('library.sources', action['op'] as String, args);
+    expect(closed['ok'], isFalse);
+    expect(closed['error'], 'The thread closed without a download.');
+
+    host.captured = {'url': 'https://dl.akirabox.com/1', 'fileName': 'game.zip', 'session': 'w-1'};
+    final captured = await plugin.job('library.sources', action['op'] as String, args);
+    expect(captured['ok'], isTrue);
+    expect(jsonDecode((captured['values'] as Map)['download'] as String), host.captured);
+  });
+
   test("droidtop's record page gets the thread, and a picked mirror downloads it", () async {
     final host = FakeHost();
     final plugin = pluginOn(host);
