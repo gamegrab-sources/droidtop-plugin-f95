@@ -491,7 +491,7 @@ const _platformAliases = {
   'mac': r'mac(?:\s*os(?:\s*x)?)?|os\s*x|apple',
   'android': r'android|apk',
 };
-final _platformHeadingSeparator = RegExp(r'\s*[/+&|,]\s*');
+final _platformHeadingSeparator = RegExp(r'\s*,\s*and\s+|\s*[/+&|,]\s*|\s+and\s+', caseSensitive: false);
 final _platformWords = _platformAliases.map(
   (platform, aliases) => MapEntry(platform, RegExp(r'\b(?:' + aliases + r')\b', caseSensitive: false)),
 );
