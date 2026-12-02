@@ -426,11 +426,15 @@ class MirrorResolver {
     for (final anchor in _anchors.allMatches(_post))
       (url: _unescape(anchor.group(1)!), text: _text(anchor.group(2)!), at: anchor.start),
   ];
-  late final _textRuns = [
-    for (final token in RegExp(r'<[^>]*>|[^<]+').allMatches(_post))
-      if (!token.group(0)!.startsWith('<'))
-        (at: token.start, text: _unescape(token.group(0)!).trim().toLowerCase()),
-  ];
+  late final _textRuns = RegExp(r'<[^>]*>|[^<]+').allMatches(_post)
+      .where((token) => !token.group(0)!.startsWith('<'))
+      .map((token) {
+        final text = _unescape(token.group(0)!).trim().toLowerCase();
+        final colon = text.indexOf(':');
+        final heading = colon < 0 ? text : text.substring(0, colon).trimRight();
+        return (at: token.start, text: text, platformKey: _platformHeadingKey(heading));
+      })
+      .toList();
 
   String? resolve(String selector, {
     String label = '',
@@ -450,8 +454,11 @@ class MirrorResolver {
     final wanted = _key(label);
     int headingAt(String name, {int after = -1}) {
       if (name.isEmpty) return -1;
+      final platform = _platformHeadingKey(name);
       for (final run in _textRuns) {
-        if (run.at > after && (run.text == name || run.text.startsWith('$name:'))) return run.at;
+        if (run.at <= after) continue;
+        if (run.text == name || run.text.startsWith('$name:') ||
+            (platform != null && run.platformKey == platform)) return run.at;
       }
       return -1;
     }
@@ -461,7 +468,7 @@ class MirrorResolver {
     if (heading >= 0) {
       for (final other in [
         ...otherSections,
-        'Win', 'Windows', 'Linux', 'Mac', 'macOS', 'Android',
+        'Windows', 'Linux', 'Mac', 'Android',
       ]) {
         final name = other.trim().toLowerCase();
         if (name.isEmpty || name == sectionText) continue;
@@ -473,6 +480,25 @@ class MirrorResolver {
     if (nth != null && candidates.contains(nth)) return nth.url;
     return candidates.length == 1 ? candidates.single.url : null;
   }
+}
+
+// Normalize complete platform headings. Text beyond the heading's colon is
+// descriptive, and an index can say Win or Mac while the thread spells it out.
+final _platformHeadingSeparator = RegExp(r'\s*[/+&|,]\s*');
+String? _platformHeadingKey(String name) {
+  final platforms = <String>[];
+  for (final part in name.split(_platformHeadingSeparator)) {
+    final platform = switch (part) {
+      'win' || 'windows' => 'windows',
+      'linux' => 'linux',
+      'mac' || 'macos' || 'mac os' || 'os x' || 'osx' || 'mac os x' => 'mac',
+      'android' || 'apk' => 'android',
+      _ => null,
+    };
+    if (platform == null) return null;
+    platforms.add(platform);
+  }
+  return (platforms..sort()).join('/');
 }
 
 /// The thread's first post in [html] (XenForo marks it `message-threadStarterPost`), up to the next post; the whole
