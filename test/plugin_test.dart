@@ -12,6 +12,7 @@ class FakeHost implements Host {
   final Map<String, List<Object>> web = {}; // url -> [status, body]
   final Map<String, List<int>> files = {};
   final List<String> requested = [];
+  final List<String> browserUrls = [];
   final List<List<String>> notified = [];
   bool signedIn = false;
   String? account;
@@ -59,6 +60,7 @@ class FakeHost implements Host {
         signedIn = false;
         return Reply.ok({'cleared': true});
       case 'web.session open_in_session':
+        browserUrls.add(args['url'] as String);
         return Reply.ok({'captured': captured != null, if (captured != null) 'download': captured});
       case 'context open':
         if (!contexts) break;
@@ -437,6 +439,7 @@ void main() {
     final captured = await plugin.job('library.sources', action['op'] as String, args);
     expect(captured['ok'], isTrue);
     expect(jsonDecode((captured['values'] as Map)['download'] as String), host.captured);
+    expect(host.browserUrls, List.filled(2, 'https://f95zone.to/threads/93340/'));
   });
 
   test("droidtop's record page gets the thread, and a picked mirror downloads it", () async {
