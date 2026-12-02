@@ -155,6 +155,30 @@ void main() {
     expect(mirrorFor(ambiguous, token), isNull);
   });
 
+  test('named and unheaded Downloads mirrors survive reordering independently', () {
+    const label = 'Mirror host';
+    const selector = "//a[contains(@href,'mirror.example')]";
+    final detail = ThreadDetail.parse(1, {
+      'downloads': [
+        ['Downloads', [[label, selector]]],
+        ['  ', [[label, selector]]],
+      ],
+    });
+    final named = detail.mirrors[0];
+    final unheaded = detail.mirrors[1];
+    expect(named.section, unheaded.section);
+    expect(named.hasSectionHeading, isTrue);
+    expect(unheaded.hasSectionHeading, isFalse);
+
+    final reordered = ThreadDetail(id: 1, name: 'Game', mirrors: [unheaded, named]);
+    expect(mirrorFor(reordered, mirrorLink(0, named)), 1);
+    expect(mirrorFor(reordered, mirrorLink(1, unheaded)), 0);
+
+    final oldToken = '0:${jsonEncode(['Downloads', label, selector])}';
+    expect(mirrorFor(reordered, oldToken), isNull);
+    expect(mirrorFor(ThreadDetail(id: 1, name: 'Game', mirrors: [named]), oldToken), 0);
+  });
+
   test("a thread's details are read from F95Checker's index, engine included", () {
     final d = ThreadDetail.parse(93340, fullAnswer);
     expect(d.name, 'Eternum');
