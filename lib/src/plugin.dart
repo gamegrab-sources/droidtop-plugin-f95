@@ -132,6 +132,15 @@ class F95Plugin {
           return _done(await syncWatched());
         case 'ui.facets setWatched':
           return _done(await setWatched(args));
+        case 'library.sources openThread':
+          final id = int.tryParse('${args['id'] ?? ''}');
+          if (id == null || id <= 0) return {'ok': false, 'error': 'That thread ID is invalid.'};
+          final opened = await services.openInSession(threadUrl(id));
+          final download = opened.download;
+          if (download != null) {
+            return _done('Downloading from F95Zone', {'download': jsonEncode(download)});
+          }
+          return _done(opened.expired ? 'That link expired. Open the thread and choose a current mirror.' : 'Thread closed.');
         case 'library.sources acquire':
           return await _acquire(args);
         case 'library.updates download':
@@ -1220,7 +1229,7 @@ Map<String, dynamic> detailView(ThreadDetail d, {required bool? signedIn}) {
         'title': 'Sign in to F95zone',
         'action': {'kind': 'job', 'op': 'signIn', 'title': 'Sign in to F95zone'},
       }
-    else if (options.isEmpty)
+    else if (options.isEmpty) ...[
       {
         'type': 'info',
         'id': 'none',
@@ -1228,7 +1237,14 @@ Map<String, dynamic> detailView(ThreadDetail d, {required bool? signedIn}) {
         'subtitle': d.mirrors.isEmpty
             ? 'Open the thread to see the links it lists.'
             : 'These links are too long for the download picker. Open the thread to choose a mirror.',
-      }
+      },
+      {
+        'type': 'button',
+        'id': 'open-thread',
+        'title': 'Open thread',
+        'action': {'kind': 'job', 'op': 'openThread', 'title': 'Open F95Zone thread', 'args': {'id': '${d.id}'}},
+      },
+    ]
     else ...[
       {'type': 'choice', 'id': 'mirror', 'title': 'Download from', 'options': options, 'value': options.first['value']},
       {
