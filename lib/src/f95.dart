@@ -482,23 +482,40 @@ class MirrorResolver {
   }
 }
 
-// Normalize complete platform headings. Text beyond the heading's colon is
-// descriptive, and an index can say Win or Mac while the thread spells it out.
+// Keep the picker and thread matcher on the same platform vocabulary. The
+// picker can find names in descriptive headings, while matching sections
+// requires each component of the heading to be a complete platform alias.
+const _platformAliases = {
+  'windows': r'win(?:dows)?(?:32|64)?|pc',
+  'linux': r'linux(?:32|64)?',
+  'mac': r'mac(?:\s*os(?:\s*x)?)?|os\s*x|apple',
+  'android': r'android|apk',
+};
 final _platformHeadingSeparator = RegExp(r'\s*[/+&|,]\s*');
+final _platformWords = _platformAliases.map(
+  (platform, aliases) => MapEntry(platform, RegExp(r'\b(?:' + aliases + r')\b', caseSensitive: false)),
+);
+final _completePlatform = _platformAliases.map(
+  (platform, aliases) => MapEntry(platform, RegExp('^(?:' + aliases + r')$', caseSensitive: false)),
+);
+
+/// Platforms named by a download heading, in Droidtop's display order.
+List<String> systemsOf(String heading) {
+  final spaced = heading.replaceAll(RegExp(r'[/_\-&,+|]'), ' ');
+  return [
+    for (final platform in _platformWords.entries)
+      if (platform.value.hasMatch(spaced)) platform.key,
+  ];
+}
+
 String? _platformHeadingKey(String name) {
-  final platforms = <String>[];
+  final platforms = <String>{};
   for (final part in name.split(_platformHeadingSeparator)) {
-    final platform = switch (part) {
-      'win' || 'windows' || 'win32' || 'win64' || 'windows32' || 'windows64' => 'windows',
-      'linux' || 'linux32' || 'linux64' => 'linux',
-      'mac' || 'macos' || 'mac os' || 'os x' || 'osx' || 'mac os x' || 'macosx' || 'macos x' => 'mac',
-      'android' || 'apk' => 'android',
-      _ => null,
-    };
-    if (platform == null) return null;
-    platforms.add(platform);
+    final match = _completePlatform.entries.where((platform) => platform.value.hasMatch(part.trim())).firstOrNull;
+    if (match == null) return null;
+    platforms.add(match.key);
   }
-  return (platforms..sort()).join('/');
+  return (platforms.toList()..sort()).join('/');
 }
 
 /// The thread's first post in [html] (XenForo marks it `message-threadStarterPost`), up to the next post; the whole

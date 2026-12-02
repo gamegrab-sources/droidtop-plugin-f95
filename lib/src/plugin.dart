@@ -1051,20 +1051,6 @@ String? _mirrorAddress(MirrorResolver resolver, Mirror mirror, Set<String> secti
   return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty && uri.userInfo.isEmpty ? address : null;
 }
 
-/// The systems a thread's download heading names ("Win/Linux" is Windows and Linux), in droidtop's words and order
-/// (droidtop docs/plugin-api.md 1.10, the download bundle's `systems`; Droidtop/tracker#617). Empty for a heading that
-/// names none ("Extras"), which droidtop shows with every system.
-List<String> systemsOf(String heading) {
-  final spaced = heading.replaceAll(RegExp(r'[/_\-&,+|]'), ' ');
-  bool names(String pattern) => RegExp(pattern, caseSensitive: false).hasMatch(spaced);
-  return [
-    if (names(r'\b(win(?:dows)?(?:32|64)?|pc)\b')) 'windows',
-    if (names(r'\blinux(?:32|64)?\b')) 'linux',
-    if (names(r'\b(mac(?:\s*os(?:\s*x)?)?|os\s*x|apple)\b')) 'mac',
-    if (names(r'\b(android|apk)\b')) 'android',
-  ];
-}
-
 /// The `metadata` bundle's status for each of F95Checker's words ([statuses]).
 const Map<String, String> metadataStatus = {
   'In development': 'ongoing',
