@@ -1051,6 +1051,14 @@ Set<String> _mirrorSectionHeadings(ThreadDetail detail) => {
     if (mirror.hasSectionHeading) mirror.section,
 };
 
+String _mirrorSectionLabel(ThreadDetail detail, Mirror mirror) {
+  if (!mirror.hasSectionHeading &&
+      detail.mirrors.any((entry) => entry.hasSectionHeading && entry.section == mirror.section)) {
+    return 'Unlabeled downloads';
+  }
+  return mirror.section;
+}
+
 String? _mirrorAddress(MirrorResolver resolver, Mirror mirror, Set<String> sections) {
   final address = resolver.resolve(
     mirror.selector, label: mirror.label,
@@ -1113,7 +1121,7 @@ Map<String, dynamic> itemPageOf(
                 if (mirrorLink(i, d.mirrors[i]) case final link
                     when link.length <= _maxMirrorLinkLength || addresses.containsKey(i))
                   {
-                  'section': d.mirrors[i].section,
+                  'section': _mirrorSectionLabel(d, d.mirrors[i]),
                   'host': d.mirrors[i].label,
                   'label': d.mirrors[i].label,
                   if (link.length <= _maxMirrorLinkLength) 'link': link,
@@ -1184,7 +1192,7 @@ Map<String, dynamic> detailView(ThreadDetail d, {required bool? signedIn}) {
   final options = [
     for (var i = 0; i < d.mirrors.length; i++)
       if (mirrorLink(i, d.mirrors[i]) case final link when link.length <= _maxMirrorLinkLength)
-        {'value': link, 'label': '${d.mirrors[i].section} · ${d.mirrors[i].label}'},
+        {'value': link, 'label': '${_mirrorSectionLabel(d, d.mirrors[i])} · ${d.mirrors[i].label}'},
   ];
   return _view(d.displayName, [
     if (d.version != null) {'type': 'info', 'id': 'version', 'title': 'Version', 'value': d.version},
