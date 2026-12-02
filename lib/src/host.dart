@@ -212,15 +212,21 @@ class Services {
     final data = await _data('web.session', 'open_in_session', {'url': url, if (max > 1) 'max': max});
     final expired = data['expired'] == true;
     if (data['captured'] != true) return (downloads: [], expired: expired);
-    final files = data['downloads'];
-    if (files is List &&
-        files.isNotEmpty &&
-        files.length <= max &&
-        files.every((item) => item is Map<String, dynamic>)) {
-      return (downloads: files.cast<Map<String, dynamic>>(), expired: expired);
+    final files = data['downloads'] ?? [data['download']];
+    if (files is! List || files.isEmpty || files.length > max || !files.every(_isCapturedDownload)) {
+      throw HostError('FAILED', 'Droidtop returned an incomplete download selection. Open the page and select the files again.');
     }
-    final legacy = data['download'];
-    return (downloads: files == null && legacy is Map<String, dynamic> ? [legacy] : [], expired: expired);
+    return (downloads: files.cast<Map<String, dynamic>>(), expired: expired);
+  }
+
+  static bool _isCapturedDownload(Object? item) {
+    if (item is! Map<String, dynamic>) return false;
+    final url = item['url'];
+    final fileName = item['fileName'];
+    final session = item['session'];
+    return url is String && url.isNotEmpty &&
+        fileName is String && fileName.trim().isNotEmpty &&
+        session is String && session.trim().isNotEmpty;
   }
 
   // data.read answers in base64 inside a JSON string, which crosses droidtop's broker as UTF-16: 120 KiB came back

@@ -460,6 +460,12 @@ void main() {
     expect(values['engine'], 'renpy');
     expect(host.browserUrls, List.filled(3, 'https://f95zone.to/threads/93340/'));
     expect(host.browserLimits, List.filled(3, 16));
+
+    host.capturedFiles = [host.captured!, {'url': 'https://dl.akirabox.com/missing-handoff'}];
+    final incomplete = await plugin.job('library.sources', action['op'] as String, args);
+    expect(incomplete['ok'], isFalse);
+    expect(incomplete['error'], contains('incomplete download selection'));
+    expect(incomplete.containsKey('values'), isFalse);
   });
 
   test("droidtop's record page gets the thread, and a picked mirror downloads it", () async {
