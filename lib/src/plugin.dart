@@ -132,15 +132,6 @@ class F95Plugin {
           return _done(await syncWatched());
         case 'ui.facets setWatched':
           return _done(await setWatched(args));
-        case 'library.sources openThread':
-          final id = int.tryParse('${args['id'] ?? ''}');
-          if (id == null || id <= 0) return {'ok': false, 'error': 'That thread ID is invalid.'};
-          final opened = await services.openInSession(threadUrl(id));
-          final download = opened.download;
-          if (download != null) {
-            return _done('Downloading from F95Zone', {'download': jsonEncode(download)});
-          }
-          return _done(opened.expired ? 'That link expired. Open the thread and choose a current mirror.' : 'Thread closed.');
         case 'library.sources acquire':
           return await _acquire(args);
         case 'library.updates download':
@@ -443,6 +434,14 @@ class F95Plugin {
   Future<Map<String, dynamic>> _acquire(Map<String, dynamic> args) async {
     final id = _threadId(_field(args['ref'], 'id'));
     if (id == null) return {'ok': false, 'error': 'Missing thread'};
+    if (args['openThread'] == true) {
+      final opened = await services.openInSession(threadUrl(id));
+      final download = opened.download;
+      if (download != null) {
+        return _done('Downloading from F95Zone', {'download': jsonEncode(download)});
+      }
+      return _done(opened.expired ? 'That link expired. Open the thread and choose a current mirror.' : 'Thread closed.');
+    }
     return _acquireMirror(id, _field(args['values'], 'mirror'));
   }
 
@@ -1242,7 +1241,12 @@ Map<String, dynamic> detailView(ThreadDetail d, {required bool? signedIn}) {
         'type': 'button',
         'id': 'open-thread',
         'title': 'Open thread',
-        'action': {'kind': 'job', 'op': 'openThread', 'title': 'Open F95Zone thread', 'args': {'id': '${d.id}'}},
+        'action': {
+          'kind': 'job',
+          'op': 'acquire',
+          'title': 'Open F95Zone thread',
+          'args': {'ref': {'id': '${d.id}'}, 'openThread': true},
+        },
       },
     ]
     else ...[
