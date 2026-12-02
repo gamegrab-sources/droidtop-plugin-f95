@@ -440,7 +440,12 @@ class F95Plugin {
       if (download != null) {
         return _done('Downloading from F95Zone', {'download': jsonEncode(download)});
       }
-      return _done(opened.expired ? 'That link expired. Open the thread and choose a current mirror.' : 'Thread closed.');
+      return {
+        'ok': false,
+        'error': opened.expired
+            ? 'That link expired. Open the thread and choose a current mirror.'
+            : 'The thread closed without a download.',
+      };
     }
     return _acquireMirror(id, _field(args['values'], 'mirror'));
   }
