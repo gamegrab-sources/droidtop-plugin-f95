@@ -377,7 +377,9 @@ class F95Plugin {
           downloadStatus = signInForLinks;
         } else if (browserCheck) {
           downloadStatus = 'Open the thread in Droidtop’s browser and complete the browser check before downloading.';
-        } else if (page.status == 200 && !browserCheck) {
+        } else if (page.status == 429) {
+          downloadStatus = 'F95Zone asked to slow down. Try downloading again later.';
+        } else if (page.status == 200) {
           addresses = mirrorAddresses(detail, page.body);
         }
       } on HostError {
