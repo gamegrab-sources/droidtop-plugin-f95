@@ -3,6 +3,12 @@
 Every working build of `main` is a release (`v<version>-<CI run>`); the
 declared version moves with every change to the plugin's sources.
 
+## 0.8.52
+
+- Open the F95Zone thread from the download picker and send selected files to Droidtop Downloads.
+- Show distinct sign-in, browser-check, and retry-later guidance when download links are unavailable.
+- Keep named and unlabeled mirror groups distinct, including after mirrors are reordered.
+
 ## 0.8.51
 
 - Keep metadata matches already found when a later F95zone lookup fails.
