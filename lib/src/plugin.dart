@@ -995,7 +995,7 @@ const signInForLinks = 'Sign in to F95zone to get download links';
 
 /// A download choice identifies its section, label and selector as well as its position.
 String mirrorLink(int index, Mirror mirror) =>
-    '$index:${jsonEncode([mirror.section, mirror.label, mirror.selector])}';
+    '$index:${jsonEncode([mirror.section, mirror.label, mirror.selector, mirror.hasSectionHeading])}';
 
 // Droidtop drops record link tokens longer than this in its download contract.
 const _maxMirrorLinkLength = 2048;
@@ -1017,7 +1017,11 @@ int? mirrorFor(ThreadDetail detail, String link) {
   // even when one of the duplicates still occupies the original slot.
   int? current;
   for (var slot = 0; slot < detail.mirrors.length; slot++) {
-    if (mirrorLink(index, detail.mirrors[slot]) != link) continue;
+    final mirror = detail.mirrors[slot];
+    // Older structured tokens used the display heading for unheaded groups.
+    // If such a token could name either group, keep the ambiguity check.
+    final oldToken = '$index:${jsonEncode([mirror.section, mirror.label, mirror.selector])}' == link;
+    if (mirrorLink(index, mirror) != link && !oldToken) continue;
     if (current != null) return null;
     current = slot;
   }
