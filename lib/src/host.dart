@@ -207,12 +207,20 @@ class Services {
     }
   }
 
-  /// Opens [url] in droidtop's web view and reports the download or an explicit expired-link result.
-  Future<({Map<String, dynamic>? download, bool expired})> openInSession(String url) async {
-    final data = await _data('web.session', 'open_in_session', {'url': url});
-    final raw = data['download'];
-    final download = data['captured'] == true && raw is Map ? raw.cast<String, dynamic>() : null;
-    return (download: download, expired: data['expired'] == true);
+  /// Opens [url] with the account session and preserves the host's captured files in order.
+  Future<({List<Map<String, dynamic>> downloads, bool expired})> openInSession(String url, {int max = 1}) async {
+    final data = await _data('web.session', 'open_in_session', {'url': url, if (max > 1) 'max': max});
+    final expired = data['expired'] == true;
+    if (data['captured'] != true) return (downloads: [], expired: expired);
+    final files = data['downloads'];
+    if (files is List &&
+        files.isNotEmpty &&
+        files.length <= max &&
+        files.every((item) => item is Map<String, dynamic>)) {
+      return (downloads: files.cast<Map<String, dynamic>>(), expired: expired);
+    }
+    final legacy = data['download'];
+    return (downloads: files == null && legacy is Map<String, dynamic> ? [legacy] : [], expired: expired);
   }
 
   // data.read answers in base64 inside a JSON string, which crosses droidtop's broker as UTF-16: 120 KiB came back

@@ -451,12 +451,11 @@ class F95Plugin {
     final id = _threadId(_field(args['ref'], 'id'));
     if (id == null) return {'ok': false, 'error': 'Missing thread'};
     if (args['openThread'] == true) {
-      final opened = await services.openInSession(threadUrl(id));
-      final download = opened.download;
-      if (download != null) {
+      final opened = await services.openInSession(threadUrl(id), max: 16);
+      if (opened.downloads.isNotEmpty) {
         final engine = args['engine'];
         return _done('Downloading from F95Zone', {
-          'download': jsonEncode(download),
+          ..._downloadFields(opened.downloads),
           if (engine is String && engineIds.containsValue(engine)) 'engine': engine,
         });
       }
@@ -514,8 +513,7 @@ class F95Plugin {
       return {'ok': false, 'error': 'The selected mirror is unavailable. Open the thread to choose a current mirror.'};
     }
     final opened = await services.openInSession(link);
-    final download = opened.download;
-    if (download == null) {
+    if (opened.downloads.isEmpty) {
       if (opened.expired && refreshExpired) {
         return _acquireMirror(id, choice, refreshExpired: false);
       }
@@ -528,11 +526,15 @@ class F95Plugin {
     }
     final title = detail.name ?? 'F95zone thread $id';
     return _done('Downloading $title from ${mirror.label}', {
-      'download': jsonEncode(download),
+      ..._downloadFields(opened.downloads),
       // droidtop pins the placed game to this engine's player (plugin-api 1.6, engine hint).
       'engine': ?detail.engineId,
     });
   }
+
+  Map<String, String> _downloadFields(List<Map<String, dynamic>> files) => files.length == 1
+      ? {'download': jsonEncode(files.single)}
+      : {'downloads': jsonEncode(files)};
 
   // ----------------------------------------------------------- metadata (A3)
 

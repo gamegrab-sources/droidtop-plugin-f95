@@ -13,10 +13,12 @@ class FakeHost implements Host {
   final Map<String, List<int>> files = {};
   final List<String> requested = [];
   final List<String> browserUrls = [];
+  final List<int> browserLimits = [];
   final List<List<String>> notified = [];
   bool signedIn = false;
   String? account;
   Map<String, dynamic>? captured;
+  List<Map<String, dynamic>>? capturedFiles;
   // Context sync (docs/plugin-api.md 3 F8): off for a droidtop without it.
   bool contexts = true;
   Map<String, dynamic>? opened;
@@ -61,7 +63,12 @@ class FakeHost implements Host {
         return Reply.ok({'cleared': true});
       case 'web.session open_in_session':
         browserUrls.add(args['url'] as String);
-        return Reply.ok({'captured': captured != null, if (captured != null) 'download': captured});
+        browserLimits.add(args['max'] as int? ?? 1);
+        return Reply.ok({
+          'captured': captured != null || capturedFiles?.isNotEmpty == true,
+          if (captured != null) 'download': captured,
+          if (capturedFiles != null) 'downloads': capturedFiles,
+        });
       case 'context open':
         if (!contexts) break;
         opened = args;
@@ -441,7 +448,18 @@ void main() {
     expect(captured['ok'], isTrue);
     expect(jsonDecode((captured['values'] as Map)['download'] as String), host.captured);
     expect((captured['values'] as Map)['engine'], 'renpy');
-    expect(host.browserUrls, List.filled(2, 'https://f95zone.to/threads/93340/'));
+    host.capturedFiles = [
+      host.captured!,
+      {'url': 'https://dl.akirabox.com/2', 'fileName': 'game-patch.zip', 'session': 'w-2'},
+    ];
+    final multiple = await plugin.job('library.sources', action['op'] as String, args);
+    expect(multiple['ok'], isTrue);
+    final values = multiple['values'] as Map;
+    expect(values.containsKey('download'), isFalse);
+    expect(jsonDecode(values['downloads'] as String), host.capturedFiles);
+    expect(values['engine'], 'renpy');
+    expect(host.browserUrls, List.filled(3, 'https://f95zone.to/threads/93340/'));
+    expect(host.browserLimits, List.filled(3, 16));
   });
 
   test("droidtop's record page gets the thread, and a picked mirror downloads it", () async {
