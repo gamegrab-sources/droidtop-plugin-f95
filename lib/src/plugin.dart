@@ -139,7 +139,14 @@ class F95Plugin {
       }
       return {'ok': false, 'error': 'not offered: $point $op'};
     } on HostError catch (e) {
-      return {'ok': false, 'error': e.message};
+      // Jobs return a message. Keep Droidtop’s recovery action even when
+      // the broker supplied a code with no matching phrase in its message.
+      final message = switch (e.code) {
+        'BROWSER_CHECK_REQUIRED' => browserCheckForDownloads,
+        'RATE_LIMITED' => rateLimitedForDownloads,
+        _ => e.message,
+      };
+      return {'ok': false, 'error': message};
     } on FormatException {
       return {'ok': false, 'error': unreadablePage};
     }
