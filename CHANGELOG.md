@@ -4,6 +4,10 @@ Successful push builds on `stable` publish a signed release
 (`v<version>-<CI run>`) when signing is configured. The declared version
 moves with changes to the plugin’s sources.
 
+## 0.8.53
+
+- Keep the game’s detected engine when a download starts from the F95Zone thread.
+
 ## 0.8.52
 
 - Open the F95Zone thread from the download picker and send selected files to Droidtop Downloads.

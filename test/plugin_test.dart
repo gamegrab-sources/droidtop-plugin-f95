@@ -421,7 +421,7 @@ void main() {
   test('opening a thread uses acquisition to hand captured downloads to Droidtop', () async {
     final host = FakeHost()..signedIn = true;
     final plugin = pluginOn(host);
-    final detail = ThreadDetail(id: 93340, name: 'Game');
+    final detail = ThreadDetail(id: 93340, name: 'Game', engineId: 'renpy');
     final view = detailView(detail, signedIn: true);
     final section = (view['sections'] as List).single as Map;
     final item = (section['items'] as List).cast<Map>().singleWhere((item) => item['id'] == 'open-thread');
@@ -430,6 +430,7 @@ void main() {
     final args = (action['args'] as Map).cast<String, dynamic>();
     expect(args['ref'], {'id': '93340'});
     expect(args['openThread'], isTrue);
+    expect(args['engine'], 'renpy');
 
     final closed = await plugin.job('library.sources', action['op'] as String, args);
     expect(closed['ok'], isFalse);
@@ -439,6 +440,7 @@ void main() {
     final captured = await plugin.job('library.sources', action['op'] as String, args);
     expect(captured['ok'], isTrue);
     expect(jsonDecode((captured['values'] as Map)['download'] as String), host.captured);
+    expect((captured['values'] as Map)['engine'], 'renpy');
     expect(host.browserUrls, List.filled(2, 'https://f95zone.to/threads/93340/'));
   });
 

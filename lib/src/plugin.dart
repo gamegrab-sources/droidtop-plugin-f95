@@ -454,7 +454,11 @@ class F95Plugin {
       final opened = await services.openInSession(threadUrl(id));
       final download = opened.download;
       if (download != null) {
-        return _done('Downloading from F95Zone', {'download': jsonEncode(download)});
+        final engine = args['engine'];
+        return _done('Downloading from F95Zone', {
+          'download': jsonEncode(download),
+          if (engine is String && engineIds.containsValue(engine)) 'engine': engine,
+        });
       }
       return {
         'ok': false,
@@ -1285,7 +1289,11 @@ Map<String, dynamic> detailView(ThreadDetail d, {required bool? signedIn}) {
           'kind': 'job',
           'op': 'acquire',
           'title': 'Open F95Zone thread',
-          'args': {'ref': {'id': '${d.id}'}, 'openThread': true},
+          'args': {
+            'ref': {'id': '${d.id}'},
+            'openThread': true,
+            'engine': ?d.engineId,
+          },
         },
       },
   ]);
