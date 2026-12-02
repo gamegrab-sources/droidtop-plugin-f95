@@ -1035,7 +1035,7 @@ int? mirrorFor(ThreadDetail detail, String link) {
 /// left out.
 Map<int, String> mirrorAddresses(ThreadDetail detail, String html) {
   final resolver = MirrorResolver(html);
-  final sections = detail.mirrors.map((mirror) => mirror.section).toSet();
+  final sections = detail.mirrors.where((mirror) => mirror.hasSectionHeading).map((mirror) => mirror.section).toSet();
   return {
     for (var i = 0; i < detail.mirrors.length; i++)
       if (_mirrorAddress(resolver, detail.mirrors[i], sections) case final String url) i: url,
@@ -1044,7 +1044,8 @@ Map<int, String> mirrorAddresses(ThreadDetail detail, String html) {
 
 String? _mirrorAddress(MirrorResolver resolver, Mirror mirror, Set<String> sections) {
   final address = resolver.resolve(
-    mirror.selector, label: mirror.label, section: mirror.section, otherSections: sections,
+    mirror.selector, label: mirror.label,
+    section: mirror.hasSectionHeading ? mirror.section : '', otherSections: sections,
   );
   if (address == null || address.length > 2048) return null;
   final uri = Uri.tryParse(address);
