@@ -142,6 +142,7 @@ class F95Plugin {
       // Jobs return a message. Keep Droidtop’s recovery action even when
       // the broker supplied a code with no matching phrase in its message.
       final message = switch (e.code) {
+        'SIGN_IN_REQUIRED' => signInForLinks,
         'BROWSER_CHECK_REQUIRED' => browserCheckForDownloads,
         'RATE_LIMITED' => rateLimitedForDownloads,
         _ => e.message,
@@ -392,6 +393,7 @@ class F95Plugin {
       } on HostError catch (error) {
         // The broker can report the same conditions without returning the page.
         downloadStatus = switch (error.code) {
+          'SIGN_IN_REQUIRED' => signInForLinks,
           'BROWSER_CHECK_REQUIRED' => browserCheckForDownloads,
           'RATE_LIMITED' => rateLimitedForDownloads,
           _ => downloadStatus,
