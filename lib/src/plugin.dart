@@ -476,7 +476,7 @@ class F95Plugin {
     if (page.status != 200) {
       return {'ok': false, 'error': httpError('F95zone', page.status)};
     }
-    final link = _mirrorAddress(MirrorResolver(page.body), mirror, detail.mirrors.map((entry) => entry.section).toSet());
+    final link = _mirrorAddress(MirrorResolver(page.body), mirror, _mirrorSectionHeadings(detail));
     if (link == null) {
       return {'ok': false, 'error': 'The selected mirror is unavailable. Open the thread to choose a current mirror.'};
     }
@@ -1039,12 +1039,17 @@ int? mirrorFor(ThreadDetail detail, String link) {
 /// left out.
 Map<int, String> mirrorAddresses(ThreadDetail detail, String html) {
   final resolver = MirrorResolver(html);
-  final sections = detail.mirrors.where((mirror) => mirror.hasSectionHeading).map((mirror) => mirror.section).toSet();
+  final sections = _mirrorSectionHeadings(detail);
   return {
     for (var i = 0; i < detail.mirrors.length; i++)
       if (_mirrorAddress(resolver, detail.mirrors[i], sections) case final String url) i: url,
   };
 }
+
+Set<String> _mirrorSectionHeadings(ThreadDetail detail) => {
+  for (final mirror in detail.mirrors)
+    if (mirror.hasSectionHeading) mirror.section,
+};
 
 String? _mirrorAddress(MirrorResolver resolver, Mirror mirror, Set<String> sections) {
   final address = resolver.resolve(
