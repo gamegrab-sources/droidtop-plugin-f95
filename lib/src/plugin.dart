@@ -1225,7 +1225,9 @@ Map<String, dynamic> detailView(ThreadDetail d, {required bool? signedIn}) {
         'type': 'info',
         'id': 'none',
         'title': 'No download links available here',
-        'subtitle': 'Open the thread to see the links it lists.',
+        'subtitle': d.mirrors.isEmpty
+            ? 'Open the thread to see the links it lists.'
+            : 'These links are too long for the download picker. Open the thread to choose a mirror.',
       }
     else ...[
       {'type': 'choice', 'id': 'mirror', 'title': 'Download from', 'options': options, 'value': options.first['value']},
