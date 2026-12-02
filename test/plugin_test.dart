@@ -155,6 +155,18 @@ void main() {
     expect(mirrorFor(ambiguous, token), isNull);
   });
 
+  test('repeated platform headings keep each matching section in scope', () {
+    const page = """
+      <strong>Windows:</strong><a href="https://mirror.example/first">Other</a>
+      <strong>Linux:</strong><a href="https://mirror.example/linux">Selected</a>
+      <strong>Win:</strong><a href="https://mirror.example/later">Selected</a>
+    """;
+    const selector = "//a[starts-with(@href,'https://mirror.example/')][2]";
+    expect(resolveMirror(page, selector, section: 'Windows', label: 'Selected'), 'https://mirror.example/later');
+    expect(resolveMirror(page, selector, section: 'Linux', label: 'Selected'), 'https://mirror.example/linux');
+    expect(resolveMirror(page, selector, section: 'Mac', label: 'Selected'), isNull);
+  });
+
   test('named and unheaded Downloads mirrors survive reordering independently', () {
     const label = 'Mirror host';
     const selector = "//a[contains(@href,'mirror.example')]";
