@@ -489,9 +489,9 @@ String? _platformHeadingKey(String name) {
   final platforms = <String>[];
   for (final part in name.split(_platformHeadingSeparator)) {
     final platform = switch (part) {
-      'win' || 'windows' => 'windows',
-      'linux' => 'linux',
-      'mac' || 'macos' || 'mac os' || 'os x' || 'osx' || 'mac os x' => 'mac',
+      'win' || 'windows' || 'win32' || 'win64' || 'windows32' || 'windows64' => 'windows',
+      'linux' || 'linux32' || 'linux64' => 'linux',
+      'mac' || 'macos' || 'mac os' || 'os x' || 'osx' || 'mac os x' || 'macosx' || 'macos x' => 'mac',
       'android' || 'apk' => 'android',
       _ => null,
     };

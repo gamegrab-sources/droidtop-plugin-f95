@@ -1059,8 +1059,8 @@ List<String> systemsOf(String heading) {
   bool names(String pattern) => RegExp(pattern, caseSensitive: false).hasMatch(spaced);
   return [
     if (names(r'\b(win(?:dows)?(?:32|64)?|pc)\b')) 'windows',
-    if (names(r'\blinux\b')) 'linux',
-    if (names(r'\b(mac(os)?|os\s*x|apple)\b')) 'mac',
+    if (names(r'\blinux(?:32|64)?\b')) 'linux',
+    if (names(r'\b(mac(?:\s*os(?:\s*x)?)?|os\s*x|apple)\b')) 'mac',
     if (names(r'\b(android|apk)\b')) 'android',
   ];
 }
