@@ -431,7 +431,7 @@ class MirrorResolver {
     for (final anchor in _anchors.allMatches(_post))
       (url: _unescape(anchor.group(1)!), text: _text(anchor.group(2)!), at: anchor.start),
   ];
-  late final _textRuns = RegExp(r'<[^>]*>|[^<]+').allMatches(_post)
+  late final _textRuns = _headingTokens.allMatches(_post)
       .where((token) => !token.group(0)!.startsWith('<'))
       .map((token) {
         final text = _unescape(token.group(0)!).trim().toLowerCase();
@@ -544,6 +544,13 @@ String starterPost(String html) {
 }
 
 final RegExp _anchors = RegExp(r'''<a\s[^>]*href\s*=\s*["']([^"']+)["'][^>]*>(.*?)</a>''', caseSensitive: false, dotAll: true);
+
+// Consume links as whole tokens so their labels cannot act as section headings.
+final RegExp _headingTokens = RegExp(
+  '${_anchors.pattern}|<[^>]*>|[^<]+',
+  caseSensitive: false,
+  dotAll: true,
+);
 
 String _text(String inner) => _unescape(inner.replaceAll(RegExp(r'<[^>]*>'), ' ')).replaceAll(RegExp(r'\s+'), ' ').trim();
 
