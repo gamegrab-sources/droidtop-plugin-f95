@@ -466,6 +466,13 @@ class MirrorResolver {
     final heading = headingAt(sectionText);
     var end = _post.length;
     if (heading >= 0) {
+      final currentPlatform = _platformHeadingKey(sectionText);
+      for (final run in _textRuns) {
+        if (run.at > heading && run.platformKey != null && run.platformKey != currentPlatform) {
+          end = run.at;
+          break;
+        }
+      }
       for (final other in [
         ...otherSections,
         'Windows', 'Linux', 'Mac', 'Android',
