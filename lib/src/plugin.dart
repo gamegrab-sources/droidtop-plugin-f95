@@ -477,12 +477,12 @@ class F95Plugin {
     }
     final mirror = detail.mirrors[index];
     final page = await services.http(detail.url, session: true);
-    if (page.status == 429) {
-      throw HostError('RATE_LIMITED', 'F95zone asked to slow down. Try again later.');
-    }
     if (checkPage(page.body)) {
       throw HostError('BROWSER_CHECK_REQUIRED',
           'F95zone showed a browser check. Open the thread in Droidtop’s browser, complete the check, then retry the download.');
+    }
+    if (page.status == 429) {
+      throw HostError('RATE_LIMITED', 'F95zone asked to slow down. Try again later.');
     }
     if (_signedOutPage(page)) {
       await _endSession();
