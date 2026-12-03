@@ -1098,7 +1098,8 @@ Map<int, String> mirrorAddresses(ThreadDetail detail, String html) {
   if (!selected.hasSectionHeading) return null;
 
   for (final mirror in detail.mirrors) {
-    if (identical(mirror, selected) || !mirror.hasSectionHeading || mirror.section != selected.section) continue;
+    if (identical(mirror, selected) || !mirror.hasSectionHeading ||
+        mirror.section != selected.section || mirror.groupIndex != selected.groupIndex) continue;
     final url = _mirrorAddress(resolver, mirror, sections);
     if (url != null && url != skipUrl) return (mirror: mirror, url: url);
   }

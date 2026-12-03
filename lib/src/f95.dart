@@ -29,9 +29,10 @@ class ThreadSummary {
 /// A download mirror as F95Checker's index gives it: a label and an XPath
 /// selector for the link on the thread page (`//a[starts-with(@href,'...')][n]`).
 class Mirror {
-  Mirror(this.section, this.label, this.selector, {this.hasSectionHeading = true});
+  Mirror(this.section, this.label, this.selector, {this.hasSectionHeading = true, this.groupIndex});
   final String section;
   final bool hasSectionHeading;
+  final int? groupIndex;
   final String label;
   final String selector;
 }
@@ -81,7 +82,9 @@ class ThreadDetail {
 
   static ThreadDetail parse(int id, Map<String, dynamic> root) {
     final mirrors = <Mirror>[];
-    for (final section in decodeList(root['downloads'])) {
+    final groups = decodeList(root['downloads']);
+    for (var groupIndex = 0; groupIndex < groups.length; groupIndex++) {
+      final section = groups[groupIndex];
       if (section is! List || section.isEmpty) continue;
       final heading = _blankToNull(section.first?.toString());
       final name = heading ?? 'Downloads';
@@ -91,6 +94,7 @@ class ThreadDetail {
           mirrors.add(Mirror(
             name, link[0]?.toString() ?? 'Download', link[1]?.toString() ?? '',
             hasSectionHeading: heading != null,
+            groupIndex: groupIndex,
           ));
         }
       }

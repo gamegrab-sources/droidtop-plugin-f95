@@ -200,6 +200,25 @@ void main() {
     expect(mirrorForDownload(detail, namedPage, 1), isNull);
   });
 
+  test('mirror fallback stays in its indexed group when two builds share a heading', () {
+    final detail = ThreadDetail.parse(1, {
+      'downloads': [
+        ['Windows', [
+          ['Primary', "//a[starts-with(@href,'https://primary.example/')]"],
+          ['Backup', "//a[starts-with(@href,'https://backup.example/')]"],
+        ]],
+        ['Windows', [
+          ['Other build', "//a[starts-with(@href,'https://other.example/')]"],
+        ]],
+      ],
+    });
+    const otherPage = '<strong>Windows:</strong><a href="https://other.example/file">Other build</a>';
+    const backupPage = '<strong>Windows:</strong><a href="https://backup.example/file">Backup</a>';
+
+    expect(mirrorForDownload(detail, otherPage, 0), isNull);
+    expect(mirrorForDownload(detail, otherPage + backupPage, 0)?.mirror, same(detail.mirrors[1]));
+  });
+
   test('mirror matching uses href and ignores lookalike attributes', () {
     const page = '''
       <strong>Windows:</strong>
