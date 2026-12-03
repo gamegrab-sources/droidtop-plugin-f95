@@ -184,6 +184,22 @@ void main() {
     expect(mirrorForDownload(detail, primaryPage + linuxPage, 0, skipUrl: 'https://primary.example/file'), isNull);
   });
 
+  test('mirror fallback does not cross between named and unlabeled Downloads', () {
+    final named = Mirror('Downloads', 'Named', "//a[starts-with(@href,'https://named.example/')][1]");
+    final unlabeled = Mirror(
+      'Downloads', 'Unlabeled', "//a[starts-with(@href,'https://unlabeled.example/')][1]",
+      hasSectionHeading: false,
+    );
+    final detail = ThreadDetail(id: 1, name: 'Game', mirrors: [named, unlabeled]);
+    const namedPage = '<strong>Downloads:</strong><a href="https://named.example/file">Named</a>';
+    const unlabeledPage = '<a href="https://unlabeled.example/file">Unlabeled</a>';
+
+    expect(mirrorForDownload(detail, namedPage, 0)?.mirror, same(named));
+    expect(mirrorForDownload(detail, unlabeledPage, 1)?.mirror, same(unlabeled));
+    expect(mirrorForDownload(detail, unlabeledPage, 0), isNull);
+    expect(mirrorForDownload(detail, namedPage, 1), isNull);
+  });
+
   test('repeated platform headings keep each matching section in scope', () {
     const page = """
       <strong>Windows:</strong><a href="https://mirror.example/first">Other</a>
