@@ -4,6 +4,11 @@ Successful push builds on `stable` publish a signed release
 (`v<version>-<CI run>`) when signing is configured. The declared version
 moves with changes to the plugin’s sources.
 
+## 0.8.54
+
+- Read live download groups from signed-in threads when cached mirrors are missing.
+- Resolve unquoted mirror links and display the reason when a thread provides no usable links.
+
 ## 0.8.53
 
 - Keep the game’s detected engine when a download starts from the F95Zone thread.
