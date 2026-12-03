@@ -367,6 +367,7 @@ class F95Plugin {
     // Each mirror's address, read once from the thread page now (links are for members), so droidtop keeps it with the
     // record and opens it itself in its web view; nothing is fetched again to download (droidtop Droidtop/tracker#599).
     Map<int, String> addresses = const {};
+    List<Map<String, dynamic>>? parsedDownloads;
     final signIn = detail.mirrors.isEmpty ? false : await _signInStatus();
     String? downloadStatus;
     if (detail.mirrors.isNotEmpty && signIn != true) {
@@ -388,7 +389,8 @@ class F95Plugin {
         } else if (page.status == 429) {
           downloadStatus = rateLimitedForDownloads;
         } else if (page.status == 200) {
-          addresses = mirrorAddresses(detail, page.body);
+          parsedDownloads = await services.parseThreadDownloads(starterPost(page.body));
+          if (parsedDownloads == null) addresses = mirrorAddresses(detail, page.body);
         }
       } on HostError catch (error) {
         // The broker can report the same conditions without returning the page.
@@ -415,12 +417,13 @@ class F95Plugin {
     final item = itemPageOf(
       detail,
       addresses: addresses,
+      parsedDownloads: parsedDownloads,
       downloadStatus: downloadStatus,
       watched: watched,
       watchPending: watchPending,
       watchUnavailable: watched == null,
     );
-    final mirrorLookupIncomplete = addresses.length < detail.mirrors.length;
+    final mirrorLookupIncomplete = parsedDownloads == null && addresses.length < detail.mirrors.length;
     if (watched == null || watchPending || mirrorLookupIncomplete) item['ttl'] = 60;
     return Reply.ok({'items': [item]});
   }
@@ -1141,6 +1144,7 @@ const Map<String, String> metadataStatus = {
 Map<String, dynamic> itemPageOf(
   ThreadDetail d, {
   Map<int, String> addresses = const {},
+  List<Map<String, dynamic>>? parsedDownloads,
   String? downloadStatus,
   bool? watched,
   bool watchPending = false,
@@ -1172,12 +1176,12 @@ Map<String, dynamic> itemPageOf(
           {'id': 'cover', 'kind': 'image', 'v': 1, 'role': 'cover', 'url': image, 'alt': d.displayName},
         if (downloadStatus != null)
           {'id': 'dl-status', 'kind': 'info', 'v': 1, 'label': 'Downloads', 'sub': downloadStatus},
-        if (d.mirrors.isNotEmpty)
+        if (d.mirrors.isNotEmpty || parsedDownloads != null)
           {
             'id': 'dl',
             'kind': 'download',
             'v': 1,
-            'entries': [
+            'entries': parsedDownloads ?? [
               for (var i = 0; i < d.mirrors.length; i++)
                 if (mirrorLink(i, d.mirrors[i]) case final link
                     when link.length <= _maxMirrorLinkLength || addresses.containsKey(i))

@@ -73,6 +73,21 @@ class Services {
     return ((reply['data'] as Map?) ?? const {}).cast<String, dynamic>();
   }
 
+  /// Use Droidtop's shared parser when the complete starter post fits the broker call.
+  Future<List<Map<String, dynamic>>?> parseThreadDownloads(String post) async {
+    if (post.isEmpty || post.length > 48 * 1024) return null;
+    try {
+      final reply = await _data('sources', 'parse_thread', {'html': post});
+      final entries = reply['entries'];
+      if (entries is! List || entries.isEmpty || !entries.every((entry) => entry is Map<String, dynamic>)) {
+        return null;
+      }
+      return entries.cast<Map<String, dynamic>>();
+    } on HostError {
+      return null;
+    }
+  }
+
   /// One GET (or [method]) request; [session] sends it with the person's
   /// F95zone session, which droidtop adds itself (`web.session fetch`).
   Future<HttpAnswer> http(String url,
