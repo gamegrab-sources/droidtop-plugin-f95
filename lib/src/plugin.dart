@@ -512,7 +512,7 @@ class F95Plugin {
     if (link == null) {
       return {'ok': false, 'error': 'The selected mirror is unavailable. Open the thread to choose a current mirror.'};
     }
-    final opened = await services.openInSession(link);
+    final opened = await services.openInSession(link, max: 16);
     if (opened.downloads.isEmpty) {
       if (opened.expired && refreshExpired) {
         return _acquireMirror(id, choice, refreshExpired: false);

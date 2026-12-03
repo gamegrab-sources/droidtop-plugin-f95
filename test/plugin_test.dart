@@ -492,6 +492,14 @@ void main() {
     final result = await plugin.job('library.updates', 'download', {'source': 'f95zone', 'id': '93340', 'link': fixtureMirror(1), 'version': '0.9.5'});
     expect(result['ok'], isTrue);
     expect(jsonDecode((result['values'] as Map)['download'] as String), host.captured);
+    host.capturedFiles = [
+      host.captured!,
+      {'url': 'https://dl.datanodes.to/3', 'fileName': 'Eternum-0.9.6-patch.zip', 'session': 'w-3'},
+    ];
+    final multiple = await plugin.job('library.updates', 'download', {'source': 'f95zone', 'id': '93340', 'link': fixtureMirror(1), 'version': '0.9.5'});
+    expect(multiple['ok'], isTrue);
+    expect(jsonDecode((multiple['values'] as Map)['downloads'] as String), host.capturedFiles);
+    expect(host.browserLimits, [16, 16]);
     final moved = await plugin.job('library.updates', 'download', {'source': 'f95zone', 'id': '93340', 'link': '1:MEGA'});
     expect(moved['ok'], isFalse, reason: 'a link the thread no longer lists at that place is refused');
   });
