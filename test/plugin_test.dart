@@ -461,7 +461,7 @@ void main() {
     };
     final downloads = [
       {'url': 'https://dl.datanodes.to/2', 'fileName': 'game.001', 'session': 'w-2'},
-      {'url': 'https://dl.datanodes.to/3', 'fileName': 'game.002', 'session': 'w-2'},
+      {'url': 'https://dl.datanodes.to/3', 'fileName': 'game.002', 'session': 'w-3'},
     ];
     host.browserReplies[primary] = [
       {'captured': false, 'expired': true},
@@ -474,6 +474,7 @@ void main() {
     final result = await plugin.job('library.sources', 'acquire', args);
     expect(result['ok'], isTrue);
     expect(host.browserUrls, [primary, primary, alternate]);
+    expect(host.browserLimits, [16, 16, 16]);
     expect(jsonDecode((result['values'] as Map)['downloads'] as String), downloads);
 
     host.browserUrls.clear();
