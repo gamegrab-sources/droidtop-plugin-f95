@@ -233,7 +233,7 @@ void main() {
       <strong>Windows:</strong>
       <a data-href="https://mirror.example/no-link">Linux</a>
       <a title='text with href="https://mirror.example/title"'
-         href="https://mirror.example/real" data-href="https://mirror.example/preview">Mirror</a>
+         href=https://mirror.example/real data-href="https://mirror.example/preview">Mirror</a>
     ''';
     expect(
       resolveMirror(page, "//a[starts-with(@href,'https://mirror.example/')][1]", label: 'Mirror', section: 'Windows'),

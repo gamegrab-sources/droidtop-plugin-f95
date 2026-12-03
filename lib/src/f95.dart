@@ -433,7 +433,8 @@ class MirrorResolver {
   late final String _post = starterPost(_html);
   late final _links = [
     for (final anchor in _anchors.allMatches(_post))
-      (url: _unescape(anchor.group(1) ?? anchor.group(2)!), text: _text(anchor.group(3)!), at: anchor.start),
+      if (_linkAddress(anchor.group(1)!) case final String url)
+        (url: _unescape(url), text: _text(anchor.group(2)!), at: anchor.start),
   ];
   late final _textRuns = _headingTokens.allMatches(_post)
       .where((token) => !token.group(0)!.startsWith('<'))
@@ -541,19 +542,22 @@ String starterPost(String html) {
   return html.substring(mark.start, next?.start ?? html.length);
 }
 
-// Match the actual href attribute, skipping quoted attribute values.
-final RegExp _anchors = RegExp(
-  r'''<a(?=\s)(?:[^>"']|"[^"]*"|'[^']*')*?\shref\s*=\s*(?:"([^"]+)"|'([^']+)')(?:[^>"']|"[^"]*"|'[^']*')*>(.*?)</a>''',
+// Consume each complete anchor so its label cannot act as a section heading.
+const _anchorPattern = r'''<a(?=\s|>)((?:[^<>"']|"[^"]*"|'[^']*')*)>(.*?)</a\s*>''';
+final RegExp _anchors = RegExp(_anchorPattern, caseSensitive: false, dotAll: true);
+final RegExp _headingTokens = RegExp('$_anchorPattern|${r'<[^>]*>|[^<]+'}', caseSensitive: false, dotAll: true);
+
+final RegExp _linkAttribute = RegExp(
+  r'''"[^"]*"|'[^']*'|\shref\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s"'=<>`]+)(?=\s|$))''',
   caseSensitive: false,
-  dotAll: true,
 );
 
-// Consume links as whole tokens so their labels cannot act as section headings.
-final RegExp _headingTokens = RegExp(
-  r'''<a(?=\s|>)(?:[^>"']|"[^"]*"|'[^']*')*>.*?</a\s*>|<[^>]*>|[^<]+''',
-  caseSensitive: false,
-  dotAll: true,
-);
+String? _linkAddress(String attributes) {
+  for (final match in _linkAttribute.allMatches(attributes)) {
+    if ((match.group(1) ?? match.group(2) ?? match.group(3)) case final String address) return address;
+  }
+  return null;
+}
 
 String _text(String inner) => _unescape(inner.replaceAll(RegExp(r'<[^>]*>'), ' ')).replaceAll(RegExp(r'\s+'), ' ').trim();
 
