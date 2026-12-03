@@ -203,7 +203,7 @@ void main() {
   test('mirror matching uses href and ignores lookalike attributes', () {
     const page = '''
       <strong>Windows:</strong>
-      <a data-href="https://mirror.example/no-link">Mirror</a>
+      <a data-href="https://mirror.example/no-link">Linux</a>
       <a title='text with href="https://mirror.example/title"'
          href="https://mirror.example/real" data-href="https://mirror.example/preview">Mirror</a>
     ''';

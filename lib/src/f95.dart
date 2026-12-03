@@ -546,7 +546,7 @@ final RegExp _anchors = RegExp(
 
 // Consume links as whole tokens so their labels cannot act as section headings.
 final RegExp _headingTokens = RegExp(
-  '${_anchors.pattern}|<[^>]*>|[^<]+',
+  r'''<a(?=\s|>)(?:[^>"']|"[^"]*"|'[^']*')*>.*?</a\s*>|<[^>]*>|[^<]+''',
   caseSensitive: false,
   dotAll: true,
 );
