@@ -15,6 +15,7 @@ class FakeHost implements Host {
   final List<String> browserUrls = [];
   final List<String> parsedPosts = [];
   List<Map<String, dynamic>>? parsedDownloads;
+  String? parserMessage;
   final List<int> browserLimits = [];
   final Map<String, List<Map<String, dynamic>>> browserReplies = {};
   final List<List<String>> notified = [];
@@ -34,7 +35,9 @@ class FakeHost implements Host {
       case 'sources parse_thread':
         parsedPosts.add(args['html'] as String);
         final entries = parsedDownloads;
-        return entries == null ? Reply.error('UNSUPPORTED', 'No shared parser') : Reply.ok({'entries': entries});
+        return entries == null
+            ? Reply.error('UNSUPPORTED', 'No shared parser')
+            : Reply.ok({'entries': entries, 'message': ?parserMessage});
       case 'net request':
       case 'web.session fetch':
         final url = args['url'] as String;
@@ -691,6 +694,11 @@ void main() {
     expect(itemFacet(reply, 'dl')['entries'], host.parsedDownloads);
     expect(host.parsedPosts.single, contains('DOWNLOAD'));
     expect(host.parsedPosts.single, isNot(contains('Later reply')));
+
+    host.parsedDownloads = [];
+    host.parserMessage = 'The page has no known layout';
+    final fallback = await plugin.handle({'point': 'library.updates', 'op': 'record', 'args': {'source': 'f95zone', 'id': '93340'}});
+    expect(itemFacet(fallback, 'dl-status')['sub'], 'The page has no known layout. Open the thread to choose a mirror.');
   });
 
   test('a game linked to its thread is that thread for the scraper, no search', () async {

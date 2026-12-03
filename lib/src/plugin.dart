@@ -389,8 +389,14 @@ class F95Plugin {
         } else if (page.status == 429) {
           downloadStatus = rateLimitedForDownloads;
         } else if (page.status == 200) {
-          parsedDownloads = await services.parseThreadDownloads(starterPost(page.body));
-          if (parsedDownloads == null) addresses = mirrorAddresses(detail, page.body);
+          final parsed = await services.parseThreadDownloads(starterPost(page.body));
+          parsedDownloads = parsed.entries;
+          if (parsedDownloads == null) {
+            addresses = mirrorAddresses(detail, page.body);
+            if (addresses.isEmpty && parsed.message != null) {
+              downloadStatus = '${parsed.message!.replaceFirst(RegExp(r'[.!?]$'), '')}. Open the thread to choose a mirror.';
+            }
+          }
         }
       } on HostError catch (error) {
         // The broker can report the same conditions without returning the page.

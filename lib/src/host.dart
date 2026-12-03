@@ -74,17 +74,18 @@ class Services {
   }
 
   /// Use Droidtop's shared parser when the complete starter post fits the broker call.
-  Future<List<Map<String, dynamic>>?> parseThreadDownloads(String post) async {
-    if (post.isEmpty || post.length > 48 * 1024) return null;
+  Future<({List<Map<String, dynamic>>? entries, String? message})> parseThreadDownloads(String post) async {
+    if (post.isEmpty || post.length > 48 * 1024) return (entries: null, message: null);
     try {
       final reply = await _data('sources', 'parse_thread', {'html': post});
       final entries = reply['entries'];
-      if (entries is! List || entries.isEmpty || !entries.every((entry) => entry is Map<String, dynamic>)) {
-        return null;
+      if (entries is List && entries.isNotEmpty && entries.every((entry) => entry is Map<String, dynamic>)) {
+        return (entries: entries.cast<Map<String, dynamic>>(), message: null);
       }
-      return entries.cast<Map<String, dynamic>>();
+      final message = reply['message'];
+      return (entries: null, message: message is String && message.trim().isNotEmpty ? message.trim() : null);
     } on HostError {
-      return null;
+      return (entries: null, message: null);
     }
   }
 
