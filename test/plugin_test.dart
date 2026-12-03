@@ -13,6 +13,8 @@ class FakeHost implements Host {
   final Map<String, List<int>> files = {};
   final List<String> requested = [];
   final List<String> browserUrls = [];
+  final List<String> parsedPosts = [];
+  List<Map<String, dynamic>>? parsedDownloads;
   final List<int> browserLimits = [];
   final Map<String, List<Map<String, dynamic>>> browserReplies = {};
   final List<List<String>> notified = [];
@@ -29,6 +31,10 @@ class FakeHost implements Host {
   @override
   Future<Map<String, dynamic>> call(String api, int version, String op, Map<String, dynamic> args) async {
     switch ('$api $op') {
+      case 'sources parse_thread':
+        parsedPosts.add(args['html'] as String);
+        final entries = parsedDownloads;
+        return entries == null ? Reply.error('UNSUPPORTED', 'No shared parser') : Reply.ok({'entries': entries});
       case 'net request':
       case 'web.session fetch':
         final url = args['url'] as String;
@@ -664,6 +670,27 @@ void main() {
     expect((downloads[1] as Map)['url'], 'https://datanodes.to/f/2');
     expect((downloads[0] as Map).containsKey('url'), isFalse, reason: 'the page has no AKIRABOX link: that mirror stays a token');
     expect((downloads[0] as Map)['link'], fixtureMirror(0));
+  });
+
+  test('the signed-in record uses shared thread entries without sending later posts', () async {
+    final host = FakeHost()..signedIn = true;
+    final plugin = pluginOn(host);
+    host.web['https://api.f95checker.dev/full/93340?ts=0'] = [200, jsonEncode(fullAnswer)];
+    host.web['https://f95zone.to/threads/93340/'] = [
+      200,
+      '<article class="message message-threadStarterPost"><div class="bbWrapper">DOWNLOAD</div></article>'
+      '<article class="message"><div class="bbWrapper">Later reply</div></article>',
+    ];
+    host.parsedDownloads = [
+      {'section': 'Win/Linux', 'build': 'Steam Build', 'host': 'PIXELDRAIN', 'label': 'PIXELDRAIN',
+        'url': 'https://pixeldrain.com/u/build', 'kind': 'page', 'role': 'build', 'official': true, 'systems': ['windows', 'linux']},
+      {'section': 'Extras', 'host': 'GOFILE', 'label': 'Unofficial port',
+        'url': 'https://gofile.io/d/extra', 'kind': 'page', 'role': 'extra', 'official': false},
+    ];
+    final reply = await plugin.handle({'point': 'library.updates', 'op': 'record', 'args': {'source': 'f95zone', 'id': '93340'}});
+    expect(itemFacet(reply, 'dl')['entries'], host.parsedDownloads);
+    expect(host.parsedPosts.single, contains('DOWNLOAD'));
+    expect(host.parsedPosts.single, isNot(contains('Later reply')));
   });
 
   test('a game linked to its thread is that thread for the scraper, no search', () async {
