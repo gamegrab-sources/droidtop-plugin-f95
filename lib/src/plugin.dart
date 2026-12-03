@@ -492,7 +492,6 @@ class F95Plugin {
     if (index == null) {
       return {'ok': false, 'error': 'That download choice is no longer available. Reopen the thread page and choose a current mirror.'};
     }
-    final mirror = detail.mirrors[index];
     final page = await services.http(detail.url, session: true);
     if (checkPage(page.body)) {
       throw HostError('BROWSER_CHECK_REQUIRED',
@@ -508,11 +507,11 @@ class F95Plugin {
     if (page.status != 200) {
       return {'ok': false, 'error': httpError('F95zone', page.status)};
     }
-    final link = _mirrorAddress(MirrorResolver(page.body), mirror, _mirrorSectionHeadings(detail));
-    if (link == null) {
+    final route = mirrorForDownload(detail, page.body, index);
+    if (route == null) {
       return {'ok': false, 'error': 'The selected mirror is unavailable. Open the thread to choose a current mirror.'};
     }
-    final opened = await services.openInSession(link, max: 16);
+    final opened = await services.openInSession(route.url, max: 16);
     if (opened.downloads.isEmpty) {
       if (opened.expired && refreshExpired) {
         return _acquireMirror(id, choice, refreshExpired: false);
@@ -525,7 +524,7 @@ class F95Plugin {
       };
     }
     final title = detail.name ?? 'F95zone thread $id';
-    return _done('Downloading $title from ${mirror.label}', {
+    return _done('Downloading $title from ${route.mirror.label}', {
       ..._downloadFields(opened.downloads),
       // droidtop pins the placed game to this engine's player (plugin-api 1.6, engine hint).
       'engine': ?detail.engineId,
@@ -1081,6 +1080,23 @@ Map<int, String> mirrorAddresses(ThreadDetail detail, String html) {
     for (var i = 0; i < detail.mirrors.length; i++)
       if (_mirrorAddress(resolver, detail.mirrors[i], sections) case final String url) i: url,
   };
+}
+
+/// Find the selected mirror, or another mirror in the same named download section.
+({Mirror mirror, String url})? mirrorForDownload(ThreadDetail detail, String html, int index) {
+  final selected = detail.mirrors[index];
+  final resolver = MirrorResolver(html);
+  final sections = _mirrorSectionHeadings(detail);
+  final selectedUrl = _mirrorAddress(resolver, selected, sections);
+  if (selectedUrl != null) return (mirror: selected, url: selectedUrl);
+  if (!selected.hasSectionHeading) return null;
+
+  for (final mirror in detail.mirrors) {
+    if (identical(mirror, selected) || !mirror.hasSectionHeading || mirror.section != selected.section) continue;
+    final url = _mirrorAddress(resolver, mirror, sections);
+    if (url != null) return (mirror: mirror, url: url);
+  }
+  return null;
 }
 
 Set<String> _mirrorSectionHeadings(ThreadDetail detail) => {

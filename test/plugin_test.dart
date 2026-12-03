@@ -164,6 +164,20 @@ void main() {
     expect(mirrorFor(ambiguous, token), isNull);
   });
 
+  test('a missing mirror can fall back only within its named download section', () {
+    final chosen = Mirror('Windows', 'Primary', "//a[starts-with(@href,'https://primary.example/')][1]");
+    final linux = Mirror('Linux', 'Linux only', "//a[starts-with(@href,'https://linux.example/')][1]");
+    final fallback = Mirror('Windows', 'Backup', "//a[starts-with(@href,'https://backup.example/')][1]");
+    final detail = ThreadDetail(id: 1, name: 'Game', mirrors: [chosen, linux, fallback]);
+    const linuxPage = '<strong>Linux:</strong><a href="https://linux.example/file">Linux only</a>';
+    const backupPage = '<strong>Windows:</strong><a href="https://backup.example/file">Backup</a>';
+    const primaryPage = '<strong>Windows:</strong><a href="https://primary.example/file">Primary</a>';
+
+    expect(mirrorForDownload(detail, linuxPage, 0), isNull);
+    expect(mirrorForDownload(detail, linuxPage + backupPage, 0)?.mirror, same(fallback));
+    expect(mirrorForDownload(detail, primaryPage + backupPage, 0)?.mirror, same(chosen));
+  });
+
   test('repeated platform headings keep each matching section in scope', () {
     const page = """
       <strong>Windows:</strong><a href="https://mirror.example/first">Other</a>
