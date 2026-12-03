@@ -507,15 +507,21 @@ class F95Plugin {
     if (page.status != 200) {
       return {'ok': false, 'error': httpError('F95zone', page.status)};
     }
-    final route = mirrorForDownload(detail, page.body, index);
-    if (route == null) {
+    final initial = mirrorForDownload(detail, page.body, index);
+    if (initial == null) {
       return {'ok': false, 'error': 'The selected mirror is unavailable. Open the thread to choose a current mirror.'};
     }
-    final opened = await services.openInSession(route.url, max: 16);
-    if (opened.downloads.isEmpty) {
-      if (opened.expired && refreshExpired) {
-        return _acquireMirror(id, choice, refreshExpired: false);
+    var route = initial;
+    var opened = await services.openInSession(route.url, max: 16);
+    if (opened.downloads.isEmpty && opened.expired) {
+      if (refreshExpired) return _acquireMirror(id, choice, refreshExpired: false);
+      final alternate = mirrorForDownload(detail, page.body, index, skipUrl: route.url);
+      if (alternate != null) {
+        route = alternate;
+        opened = await services.openInSession(route.url, max: 16);
       }
+    }
+    if (opened.downloads.isEmpty) {
       return {
         'ok': false,
         'error': opened.expired
@@ -1083,18 +1089,18 @@ Map<int, String> mirrorAddresses(ThreadDetail detail, String html) {
 }
 
 /// Find the selected mirror, or another mirror in the same named download section.
-({Mirror mirror, String url})? mirrorForDownload(ThreadDetail detail, String html, int index) {
+({Mirror mirror, String url})? mirrorForDownload(ThreadDetail detail, String html, int index, {String? skipUrl}) {
   final selected = detail.mirrors[index];
   final resolver = MirrorResolver(html);
   final sections = _mirrorSectionHeadings(detail);
   final selectedUrl = _mirrorAddress(resolver, selected, sections);
-  if (selectedUrl != null) return (mirror: selected, url: selectedUrl);
+  if (selectedUrl != null && selectedUrl != skipUrl) return (mirror: selected, url: selectedUrl);
   if (!selected.hasSectionHeading) return null;
 
   for (final mirror in detail.mirrors) {
     if (identical(mirror, selected) || !mirror.hasSectionHeading || mirror.section != selected.section) continue;
     final url = _mirrorAddress(resolver, mirror, sections);
-    if (url != null) return (mirror: mirror, url: url);
+    if (url != null && url != skipUrl) return (mirror: mirror, url: url);
   }
   return null;
 }

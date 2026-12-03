@@ -176,6 +176,8 @@ void main() {
     expect(mirrorForDownload(detail, linuxPage, 0), isNull);
     expect(mirrorForDownload(detail, linuxPage + backupPage, 0)?.mirror, same(fallback));
     expect(mirrorForDownload(detail, primaryPage + backupPage, 0)?.mirror, same(chosen));
+    expect(mirrorForDownload(detail, primaryPage + backupPage, 0, skipUrl: 'https://primary.example/file')?.mirror, same(fallback));
+    expect(mirrorForDownload(detail, primaryPage + linuxPage, 0, skipUrl: 'https://primary.example/file'), isNull);
   });
 
   test('repeated platform headings keep each matching section in scope', () {
