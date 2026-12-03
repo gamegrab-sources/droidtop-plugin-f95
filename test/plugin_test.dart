@@ -14,6 +14,7 @@ class FakeHost implements Host {
   final List<String> requested = [];
   final List<String> browserUrls = [];
   final List<int> browserLimits = [];
+  final Map<String, List<Map<String, dynamic>>> browserReplies = {};
   final List<List<String>> notified = [];
   bool signedIn = false;
   String? account;
@@ -62,8 +63,11 @@ class FakeHost implements Host {
         signedIn = false;
         return Reply.ok({'cleared': true});
       case 'web.session open_in_session':
-        browserUrls.add(args['url'] as String);
+        final url = args['url'] as String;
+        browserUrls.add(url);
         browserLimits.add(args['max'] as int? ?? 1);
+        final replies = browserReplies[url];
+        if (replies != null && replies.isNotEmpty) return Reply.ok(replies.removeAt(0));
         return Reply.ok({
           'captured': captured != null || capturedFiles?.isNotEmpty == true,
           if (captured != null) 'download': captured,
@@ -439,6 +443,40 @@ void main() {
     expect(result['ok'], isTrue);
     expect(jsonDecode((result['values'] as Map)['download'] as String), host.captured);
     expect((result['values'] as Map)['engine'], 'renpy', reason: "F95Checker's type 14 is Ren'Py");
+  });
+
+  test('acquire falls back after repeated expiry but stops after the Browser is closed', () async {
+    const primary = 'https://akirabox.com/f/1';
+    const alternate = 'https://datanodes.to/f/2';
+    final host = FakeHost()..signedIn = true;
+    final plugin = pluginOn(host);
+    host.web['https://api.f95checker.dev/full/93340?ts=0'] = [200, jsonEncode(fullAnswer)];
+    host.web['https://f95zone.to/threads/93340/'] = [
+      200,
+      '<strong>Win/Linux:</strong><a href="$primary">AKIRABOX</a><a href="$alternate">DATANODES</a>',
+    ];
+    final args = {
+      'ref': {'id': '93340'},
+      'values': {'mirror': fixtureMirror(0)},
+    };
+    final download = {'url': 'https://dl.datanodes.to/2', 'fileName': 'game.zip', 'session': 'w-2'};
+    host.browserReplies[primary] = [
+      {'captured': false, 'expired': true},
+      {'captured': false, 'expired': true},
+    ];
+    host.browserReplies[alternate] = [
+      {'captured': true, 'download': download},
+    ];
+
+    final result = await plugin.job('library.sources', 'acquire', args);
+    expect(result['ok'], isTrue);
+    expect(host.browserUrls, [primary, primary, alternate]);
+    expect(jsonDecode((result['values'] as Map)['download'] as String), download);
+
+    host.browserUrls.clear();
+    host.browserReplies[primary] = [{'captured': false}];
+    expect((await plugin.job('library.sources', 'acquire', args))['ok'], isFalse);
+    expect(host.browserUrls, [primary]);
   });
 
   test('opening a thread uses acquisition to hand captured downloads to Droidtop', () async {
