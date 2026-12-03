@@ -368,7 +368,7 @@ class F95Plugin {
     // record and opens it itself in its web view; nothing is fetched again to download (droidtop Droidtop/tracker#599).
     Map<int, String> addresses = const {};
     List<Map<String, dynamic>>? parsedDownloads;
-    final signIn = detail.mirrors.isEmpty ? false : await _signInStatus();
+    final signIn = await _signInStatus();
     String? downloadStatus;
     if (detail.mirrors.isNotEmpty && signIn != true) {
       downloadStatus = signIn == false
@@ -430,7 +430,7 @@ class F95Plugin {
       watchUnavailable: watched == null,
     );
     final mirrorLookupIncomplete = parsedDownloads == null && addresses.length < detail.mirrors.length;
-    if (watched == null || watchPending || mirrorLookupIncomplete) item['ttl'] = 60;
+    if (watched == null || watchPending || mirrorLookupIncomplete || downloadStatus != null) item['ttl'] = 60;
     return Reply.ok({'items': [item]});
   }
 

@@ -695,6 +695,10 @@ void main() {
     expect(host.parsedPosts.single, contains('DOWNLOAD'));
     expect(host.parsedPosts.single, isNot(contains('Later reply')));
 
+    host.web['https://api.f95checker.dev/full/93340?ts=0'] = [200, jsonEncode({...fullAnswer, 'downloads': []})];
+    final unindexed = await plugin.handle({'point': 'library.updates', 'op': 'record', 'args': {'source': 'f95zone', 'id': '93340'}});
+    expect(itemFacet(unindexed, 'dl')['entries'], host.parsedDownloads);
+
     host.parsedDownloads = [];
     host.parserMessage = 'The page has no known layout';
     final fallback = await plugin.handle({'point': 'library.updates', 'op': 'record', 'args': {'source': 'f95zone', 'id': '93340'}});
