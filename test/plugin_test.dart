@@ -459,19 +459,22 @@ void main() {
       'ref': {'id': '93340'},
       'values': {'mirror': fixtureMirror(0)},
     };
-    final download = {'url': 'https://dl.datanodes.to/2', 'fileName': 'game.zip', 'session': 'w-2'};
+    final downloads = [
+      {'url': 'https://dl.datanodes.to/2', 'fileName': 'game.001', 'session': 'w-2'},
+      {'url': 'https://dl.datanodes.to/3', 'fileName': 'game.002', 'session': 'w-2'},
+    ];
     host.browserReplies[primary] = [
       {'captured': false, 'expired': true},
       {'captured': false, 'expired': true},
     ];
     host.browserReplies[alternate] = [
-      {'captured': true, 'download': download},
+      {'captured': true, 'downloads': downloads},
     ];
 
     final result = await plugin.job('library.sources', 'acquire', args);
     expect(result['ok'], isTrue);
     expect(host.browserUrls, [primary, primary, alternate]);
-    expect(jsonDecode((result['values'] as Map)['download'] as String), download);
+    expect(jsonDecode((result['values'] as Map)['downloads'] as String), downloads);
 
     host.browserUrls.clear();
     host.browserReplies[primary] = [{'captured': false}];
