@@ -25,6 +25,10 @@ computers, by copies droidtop merges (docs/CONTEXT.md). See CHANGELOG.md.
   thread is due (at most every six hours, once a minute for Check now) and
   compares versions itself; the plugin reads pasted links, offers matches and
   answers checks.
+- It is a `python` plugin on contract 3 (droidtop `docs/plugin-api.md` 1.3,
+  1.10): one file, `plugin.py`, that answers droidtop's calls with facets
+  droidtop draws. It needed Flutter up to 0.8.54; since 0.9.0 it does not
+  (mytop-project/tracker#1025).
 - It runs **contained** (droidtop `docs/plugin-api.md` 5.3): an isolated
   process with no sockets and no files of its own. Network goes through
   droidtop's `net.http`, secrets (the sign-in session) through the vault, and
@@ -41,14 +45,22 @@ master, and the plugin installs from the catalog as unofficial.
 
 ## Building
 
-CI builds every push (`.github/workflows/build.yml`): `flutter analyze`,
-`flutter test`, and `droidtop_plugin/build.sh`, which scaffolds the Android
-host project with `flutter create`, builds `libapp.so` for arm64-v8a and
-x86_64, and writes the unsigned manifest and payload. On `main` it signs with
-the repository secrets `PLUGIN_SIGNING_KEY` and `PLUGIN_SIGNING_CERT` (set by
-droidtop's `plugin-key-provision official` against the gamegrab-sources
-master seed) and publishes a release. Flutter
-must be 3.47.5, the engine droidtop pins.
+`build.sh` writes `build/plugin.py` (`src/plugin.py` with the gamegrab-sources
+shared module, the `common` submodule, embedded) and `build/manifest.json`.
+`test_plugin.py` holds the tests. Builds and tests run only in GitHub Actions
+(`.github/workflows/build.yml`):
+
+- **Manual run** (Actions > Build > Run workflow) on any branch, tag or commit,
+  `develop` included: tests and the unsigned bundle, nothing published.
+- **Push to `unstable`, `testing` or `stable`:** the same, then the bundle is
+  signed and published: `stable` as a release, `testing` and `unstable` as
+  pre-releases (tag `plugin-unstable-<version>` for `unstable`), which the
+  gamegrab-sources catalog lists in those channels. Signing needs
+  `PLUGIN_SIGNING_KEY` and `PLUGIN_SIGNING_CERT` from droidtop's plugin key
+  provisioning.
+
+Source work goes on `develop`; a passing build's commit is then pushed to the
+release channels.
 
 ## Licence
 

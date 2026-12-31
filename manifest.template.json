@@ -3,8 +3,8 @@
   "origin": "gamegrab",
   "label": "F95zone",
   "description": "Finds F95zone games, checks your linked games for new versions, and downloads them with your F95zone account.",
-  "version": "0.8.49",
-  "kind": "flutter_embed",
+  "version": "0.9.1",
+  "kind": "python",
   "contractVersion": 3,
   "subscribedEvents": [
     "web.session.signed_in",
@@ -41,7 +41,10 @@
       "version": 1,
       "id": "f95zone",
       "label": "F95zone",
-      "systems": ["windows", "linux"]
+      "systems": [
+        "windows",
+        "linux"
+      ]
     },
     {
       "point": "library.metadata",
@@ -53,7 +56,9 @@
       "point": "ui.facets",
       "version": 1,
       "id": "main",
-      "targets": ["settings.page"]
+      "targets": [
+        "settings.page"
+      ]
     },
     {
       "point": "computers.context_adapter",
@@ -96,7 +101,7 @@
       "expiredText": [
         "link has expired"
       ],
-      "reason": "Lets you sign in to F95zone in droidtop's browser view, to see download links and sync your watch list"
+      "reason": "Lets you sign in and open F95Zone threads in Droidtop’s browser to choose downloads and sync your watch list"
     },
     {
       "id": "notify.post",
@@ -111,8 +116,5 @@
       "reason": "Keeps your watched threads, and the versions you installed and finished, the same as F95Checker's on your paired computers"
     }
   ],
-  "abis": [
-    "arm64-v8a",
-    "x86_64"
-  ]
+  "abis": []
 }

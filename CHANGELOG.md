@@ -1,7 +1,47 @@
 # Changelog
 
-Every working build of `main` is a release (`v<version>-<CI run>`); the
-declared version moves with every change to the plugin's sources.
+Pushes to `unstable`, `testing` and `stable` build, test, sign and publish the bundle when signing is configured:
+`stable` as a release (`v<version>-<CI run>`), `testing` and `unstable` as pre-releases, which the gamegrab-sources
+catalog lists in those channels. A manual run on any branch, tag or commit (develop included) builds and tests without
+publishing. The declared version moves with changes to the plugin's sources.
+
+## 0.9.1
+
+- A failed watch-list sync job says "Sign in to F95zone first" again instead of the download links message.
+- Three test fixtures gained the download heading their mirror names, which 0.8.52's stricter section rule needs;
+  develop's Dart tests had not run since that change.
+
+## 0.9.0
+
+- The plugin no longer needs Flutter: it is now a `python` plugin (contract 3) instead of a `flutter_embed` one, so
+  droidtop runs it without downloading the Flutter engine, and any host that runs Python plugins can run it
+  (mytop-project/tracker#1025).
+- Same answers, facets, settings rows and saved files as 0.8.54: an installed copy keeps its watch list, update
+  history and F95Checker context sync.
+- The tests moved from Dart to Python with every case kept.
+
+## 0.8.54
+
+- Read live download groups from signed-in threads when cached mirrors are missing.
+- Resolve unquoted mirror links and display the reason when a thread provides no usable links.
+
+## 0.8.53
+
+- Keep the game’s detected engine when a download starts from the F95Zone thread.
+
+## 0.8.52
+
+- Open the F95Zone thread from the download picker and send selected files to Droidtop Downloads.
+- Show distinct sign-in, browser-check, and retry-later guidance when download links are unavailable.
+- Keep named and unlabeled mirror groups distinct, including after mirrors are reordered.
+
+## 0.8.51
+
+- Keep metadata matches already found when a later F95zone lookup fails.
+
+## 0.8.50
+
+- Match platform download headings when the index and F95zone use different spellings.
 
 ## 0.8.49
 
