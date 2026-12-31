@@ -5,6 +5,12 @@ Pushes to `unstable`, `testing` and `stable` build, test, sign and publish the b
 catalog lists in those channels. A manual run on any branch, tag or commit (develop included) builds and tests without
 publishing. The declared version moves with changes to the plugin's sources.
 
+## 0.9.1
+
+- A failed watch-list sync job says "Sign in to F95zone first" again instead of the download links message.
+- Three test fixtures gained the download heading their mirror names, which 0.8.52's stricter section rule needs;
+  develop's Dart tests had not run since that change.
+
 ## 0.9.0
 
 - The plugin no longer needs Flutter: it is now a `python` plugin (contract 3) instead of a `flutter_embed` one, so
@@ -12,9 +18,7 @@ publishing. The declared version moves with changes to the plugin's sources.
   (mytop-project/tracker#1025).
 - Same answers, facets, settings rows and saved files as 0.8.54: an installed copy keeps its watch list, update
   history and F95Checker context sync.
-- The tests moved from Dart to Python with every case kept. Three fixtures gained the download heading their mirror
-  names, which 0.8.52's stricter section rule needs; develop's Dart tests had not run since that change.
-- A failed watch-list sync job says "Sign in to F95zone first" again instead of the download links message.
+- The tests moved from Dart to Python with every case kept.
 
 ## 0.8.54
 
