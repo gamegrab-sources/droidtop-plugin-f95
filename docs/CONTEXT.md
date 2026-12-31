@@ -89,7 +89,7 @@ live `context.json` never travels.
 Signed in, the plugin also syncs `watched` with the account's watch list on
 F95zone (the site has no installed, finished or notes). That is a separate
 two-way merge with the same "only what changed since the last read" rule
-(`Context.mergeSite`, `pendingForSite` in lib/src/state.dart): a thread
+(`Context.merge_site`, `pending_for_site` in src/plugin.py): a thread
 watched or unwatched here since the last read is sent to the site, anything
 else follows the site.
 
@@ -99,6 +99,6 @@ else follows the site.
   ms, "copyKeys": [thread ids], "watched": [records]}`, records as in the
   table above. The copy itself and its baselines are droidtop's, in its own
   folders, never the plugin's.
-- `toCopy` and `takeCopy` in lib/src/state.dart, `publishContext` and
-  `takeReceived` in lib/src/plugin.dart, with their tests in
-  test/plugin_test.dart.
+- `Context.to_copy` and `Context.take_copy`, `F95Plugin._save_and_publish_context`
+  and `F95Plugin.take_received` in src/plugin.py, with their tests in
+  test_plugin.py.

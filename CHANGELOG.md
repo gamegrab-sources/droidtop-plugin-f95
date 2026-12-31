@@ -1,8 +1,18 @@
 # Changelog
 
-Successful push builds on `stable` publish a signed release
-(`v<version>-<CI run>`) when signing is configured. The declared version
-moves with changes to the plugin’s sources.
+Pushes to `unstable`, `testing` and `stable` build, test, sign and publish the bundle when signing is configured:
+`stable` as a release (`v<version>-<CI run>`), `testing` and `unstable` as pre-releases, which the gamegrab-sources
+catalog lists in those channels. A manual run on any branch, tag or commit (develop included) builds and tests without
+publishing. The declared version moves with changes to the plugin's sources.
+
+## 0.9.0
+
+- The plugin no longer needs Flutter: it is now a `python` plugin (contract 3) instead of a `flutter_embed` one, so
+  droidtop runs it without downloading the Flutter engine, and any host that runs Python plugins can run it
+  (mytop-project/tracker#1025).
+- Same answers, facets, settings rows and saved files as 0.8.54: an installed copy keeps its watch list, update
+  history and F95Checker context sync.
+- The tests moved from Dart to Python with every case kept.
 
 ## 0.8.54
 
