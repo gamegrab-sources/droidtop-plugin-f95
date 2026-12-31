@@ -181,6 +181,12 @@ class Threads(unittest.TestCase):
         self.assertEqual(found["found"], {"id": "42", "url": "https://f95zone.to/threads/42/"})
         self.assertEqual(data(plugin.handle({"point": "library.updates", "op": "resolve", "args": {"text": "not a link"}})), {})
 
+    def test_download_sign_in_message_keeps_droidtops_recovery(self):
+        host = FakeHost()
+        host.web[FULL_URL] = [200, json.dumps(FULL)]
+        reply = plugin_on(host).job("library.updates", "download", {"id": "93340", "link": fixture_mirror(0)})
+        self.assertEqual(reply, {"ok": False, "error": p.SIGN_IN_FOR_LINKS})
+
     def test_settings_row_asks_for_sign_in(self):
         reply = plugin_on(FakeHost()).job("ui.settings", "syncWatched", {})
         self.assertIs(reply["ok"], False)
@@ -193,6 +199,14 @@ class Threads(unittest.TestCase):
 
 
 class Mirrors(unittest.TestCase):
+    def test_named_section_must_be_on_the_page(self):
+        # A selector scoped to a named section never searches the whole post when that heading is missing.
+        page = '<a href="https://akirabox.com/f/1">AKIRABOX</a>'
+        sel = "//a[starts-with(@href,'https://akirabox.com/')][1]"
+        self.assertIsNone(p.resolve_mirror(page, sel, label="AKIRABOX", section="Win/Linux"))
+        self.assertEqual(p.resolve_mirror(page, sel, label="AKIRABOX"), "https://akirabox.com/f/1")
+
+
     def test_token_survives_reordering(self):
         first = p.Mirror("Windows", "First host", "https://f95zone.to/link/one")
         chosen = p.Mirror("Windows", "Chosen host", "https://f95zone.to/link/two")
@@ -572,7 +586,7 @@ class Downloads(unittest.TestCase):
         args = {"ref": {"id": "93340"}, "values": {"mirror": fixture_mirror(0)}}
         self.assertIs(plugin.job("library.sources", "acquire", args)["ok"], False)
         host.signed_in = True
-        host.web["https://f95zone.to/threads/93340/"] = [200, '<a href="https://akirabox.com/f/1">AKIRABOX</a>']
+        host.web["https://f95zone.to/threads/93340/"] = [200, '<strong>Win/Linux:</strong><a href="https://akirabox.com/f/1">AKIRABOX</a>']
         host.captured = {"url": "https://dl.akirabox.com/1", "fileName": "Eternum-0.9.5-pc.zip", "session": "w-1"}
         result = plugin.job("library.sources", "acquire", args)
         self.assertIs(result["ok"], True)
@@ -649,7 +663,7 @@ class Downloads(unittest.TestCase):
         self.assertEqual([e["link"] for e in entries], [fixture_mirror(0), fixture_mirror(1)])
         self.assertEqual(entries[0]["section"], "Win/Linux")
         host.signed_in = True
-        host.web["https://f95zone.to/threads/93340/"] = [200, '<a href="https://datanodes.to/f/2">DATANODES</a>']
+        host.web["https://f95zone.to/threads/93340/"] = [200, '<strong>Win/Linux:</strong><a href="https://datanodes.to/f/2">DATANODES</a>']
         host.captured = {"url": "https://dl.datanodes.to/2", "fileName": "Eternum-0.9.6-pc.zip", "session": "w-2"}
         download = {"source": "f95zone", "id": "93340", "link": fixture_mirror(1), "version": "0.9.5"}
         result = plugin.job("library.updates", "download", download)
@@ -685,7 +699,7 @@ class Downloads(unittest.TestCase):
         plugin = plugin_on(host)
         host.web[FULL_URL] = [200, json.dumps(FULL)]
         host.signed_in = True
-        host.web["https://f95zone.to/threads/93340/"] = [200, '<a href="https://datanodes.to/f/2">DATANODES</a>']
+        host.web["https://f95zone.to/threads/93340/"] = [200, '<strong>Win/Linux:</strong><a href="https://datanodes.to/f/2">DATANODES</a>']
         downloads = item_facet(record(plugin), "dl")["entries"]
         self.assertEqual(downloads[1]["url"], "https://datanodes.to/f/2")
         self.assertNotIn("url", downloads[0])

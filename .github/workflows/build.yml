@@ -52,7 +52,10 @@ jobs:
             if git diff --quiet HEAD~1 HEAD -- src common manifest.template.json build.sh; then
               echo "no plugin source changed"
             else
-              old="$(git show HEAD~1:manifest.template.json 2>/dev/null | version || true)"
+              old=""
+              if git cat-file -e HEAD~1:manifest.template.json 2>/dev/null; then
+                old="$(git show HEAD~1:manifest.template.json | version)"
+              fi
               new="$(version < manifest.template.json)"
               if [ -n "$old" ] && [ "$old" = "$new" ]; then
                 echo "::error::plugin sources changed but manifest.template.json still declares $new; bump it (and CHANGELOG.md)"

@@ -12,7 +12,9 @@ publishing. The declared version moves with changes to the plugin's sources.
   (mytop-project/tracker#1025).
 - Same answers, facets, settings rows and saved files as 0.8.54: an installed copy keeps its watch list, update
   history and F95Checker context sync.
-- The tests moved from Dart to Python with every case kept.
+- The tests moved from Dart to Python with every case kept. Three fixtures gained the download heading their mirror
+  names, which 0.8.52's stricter section rule needs; develop's Dart tests had not run since that change.
+- A failed watch-list sync job says "Sign in to F95zone first" again instead of the download links message.
 
 ## 0.8.54
 

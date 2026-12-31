@@ -1657,11 +1657,15 @@ class F95Plugin:
             return {"ok": False, "error": "not offered: %s %s" % (point, op)}
         except HostError as e:
             # Keep droidtop's recovery action even when the broker gave a code with no matching phrase in its message.
-            message = {
-                "SIGN_IN_REQUIRED": SIGN_IN_FOR_LINKS,
-                "BROWSER_CHECK_REQUIRED": BROWSER_CHECK_FOR_DOWNLOADS,
-                "RATE_LIMITED": RATE_LIMITED_FOR_DOWNLOADS,
-            }.get(e.code, e.message)
+            # A sign-in message that already says so (the watch-list sync's "Sign in to F95zone first") is kept.
+            if e.code == "SIGN_IN_REQUIRED" and e.message.lower().startswith("sign in to f95zone"):
+                message = e.message
+            else:
+                message = {
+                    "SIGN_IN_REQUIRED": SIGN_IN_FOR_LINKS,
+                    "BROWSER_CHECK_REQUIRED": BROWSER_CHECK_FOR_DOWNLOADS,
+                    "RATE_LIMITED": RATE_LIMITED_FOR_DOWNLOADS,
+                }.get(e.code, e.message)
             return {"ok": False, "error": message}
         except ValueError:
             return {"ok": False, "error": UNREADABLE_PAGE}
